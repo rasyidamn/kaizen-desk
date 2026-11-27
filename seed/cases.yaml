@@ -1,0 +1,77 @@
+# 3 kasus contoh KARANGAN (data dummy) untuk development/demo.
+# stage: tahap akhir setelah seed (DATA atau HIPOTESIS).
+# messages[].attachments: path relatif terhadap folder seed/.
+
+- title: AkunPro hanya jalan sebagai admin
+  ticket_no: TKT-2026-0412
+  stage: HIPOTESIS
+  messages:
+    - role: it
+      content: |
+        8 PC di bagian Keuangan tidak bisa membuka AkunPro sejak Senin pagi. Kalau "Run as administrator" jalan normal.
+        Error muncul di screenshot terlampir. Hari Jumat sore kemarin vendor update AkunPro dari 5.1 ke 5.2 via SCCM.
+        PC Keuangan di lantai 3 (KEU-PC11, KEU-PC12) belum diupdate, masih 5.1, dan normal untuk user biasa.
+      attachments: [screenshots/akunpro_error.png]
+    - role: ai
+      payload:
+        reply: >-
+          Data sudah cukup lengkap. Pola IS/IS NOT jelas: hanya PC dengan AkunPro 5.2 dan hanya user standar.
+          Semua field wajib terisi; silakan tekan "Lanjut" bila setuju.
+        extracted_fields:
+          - {key: symptom, value: "AkunPro tidak bisa dibuka oleh user standar; berjalan normal jika Run as administrator."}
+          - {key: error_message, value: "Access to the path 'C:\\ProgramData\\AkunPro\\config.dat' is denied."}
+        questions: []
+        suggest_advance: true
+  fields:
+    symptom: "AkunPro tidak bisa dibuka oleh user standar; berjalan normal jika Run as administrator."
+    error_message: "Access to the path 'C:\\ProgramData\\AkunPro\\config.dat' is denied."
+    scope_affected: "8 PC Keuangan lantai 2 (KEU-PC01..08), semua user standar (non-admin lokal)."
+    scope_not_affected: "KEU-PC11 & KEU-PC12 (lantai 3) yang masih AkunPro 5.1; user yang Run as administrator."
+    since_and_changes: "Sejak Senin 23-11-2026 pagi. Jumat sore AkunPro diupdate 5.1 -> 5.2 via SCCM."
+    frequency: "Selalu, setiap membuka aplikasi."
+    environment: "Windows 11 Pro 23H2, domain KANTOR.LOCAL, AkunPro 5.2.0.118."
+  hypotheses:
+    - statement: "Installer AkunPro 5.2 mengubah izin NTFS folder C:\\ProgramData\\AkunPro sehingga Users hanya punya Read & Execute."
+      rationale: "Error akses tulis ke file di folder itu, mulai setelah update 5.2, dan tidak terjadi pada admin maupun PC 5.1."
+    - statement: "AkunPro 5.2 menulis ke HKLM\\SOFTWARE\\AkunPro saat start dan gagal tanpa hak admin."
+      rationale: "Aplikasi yang butuh tulis HKLM hanya jalan sebagai admin, dan perubahan versi bisa menambah perilaku ini."
+    - statement: "Antivirus (controlled folder access) memblokir AkunPro.exe versi baru menulis ke ProgramData."
+      rationale: "Executable baru punya hash berbeda sehingga bisa diblokir, tetapi admin seharusnya juga kena."
+
+- title: "Drive share S: (Keuangan) tidak muncul"
+  ticket_no: TKT-2026-0418
+  stage: DATA
+  messages:
+    - role: it
+      content: |
+        User Rina (KEU-PC07) lapor drive S: tidak ada di This PC sejak kemarin. Drive P: (Arsip) masih ada.
+        Saya lampirkan screenshot Explorer dan output net use + gpresult.
+      attachments: [screenshots/drive_share_missing.png, files/net_use_keu-pc07.txt]
+    - role: ai
+      payload:
+        reply: >-
+          Dari lampiran: GPO-Drive-Keuangan berstatus "Filtering: Denied (Security)" untuk user ini, sehingga
+          drive mapping S: tidak diterapkan. Ini fakta penting untuk tahap hipotesis. Masih perlu pembanding IS NOT.
+        extracted_fields:
+          - {key: symptom, value: "Drive S: (\\\\fs01\\Keuangan) tidak muncul di This PC; drive P: (Arsip) tetap ada."}
+          - {key: scope_affected, value: "User rina.k di KEU-PC07."}
+        questions:
+          - "Apakah user Keuangan lain (di PC lain) masih mendapat drive S:?"
+          - "Jika Rina login di PC lain, apakah S: muncul?"
+          - "Adakah perubahan keanggotaan grup AD atau GPO kemarin?"
+        suggest_advance: false
+  fields:
+    symptom: "Drive S: (\\\\fs01\\Keuangan) tidak muncul di This PC; drive P: (Arsip) tetap ada."
+    scope_affected: "User rina.k di KEU-PC07."
+  marks:
+    - {key: error_message, status: not_relevant, reason: "Tidak ada pesan error; drive hanya tidak muncul."}
+
+- title: Printer jaringan Keuangan sering offline
+  ticket_no: null
+  stage: DATA
+  messages:
+    - role: it
+      content: |
+        Printer HP lantai 2 Keuangan sering berstatus Offline di beberapa PC, terutama pagi hari.
+        Ping ke printer putus-putus (output terlampir).
+      attachments: [screenshots/printer_offline.png, files/ping_printer.txt]

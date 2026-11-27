@@ -1,0 +1,11 @@
+C:\Users\rina.k>net use
+New connections will be remembered.
+
+Status       Local     Remote                    Network
+-------------------------------------------------------------------------------
+OK           P:        \\fs01\Arsip              Microsoft Windows Network
+The command completed successfully.
+
+C:\Users\rina.k>gpresult /r /scope user | findstr /i "Keuangan Drive"
+        GPO-Drive-Keuangan
+            Filtering:  Denied (Security)

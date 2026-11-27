@@ -1,0 +1,96 @@
+# Definisi tahapan kasus. Urutan tahap harus sama dengan app/domain/stages.py:Stage.
+# fields  : field wajib/opsional per tahap. Field wajib harus "terisi", atau
+#           "tidak diketahui"/"tidak relevan" + alasan, sebelum boleh Lanjut.
+# guards  : aturan tambahan (nama harus ada di app/domain/state_machine.py:GUARDS).
+# reverts : tahap tujuan yang boleh dipilih IT saat mundur dari tahap ini.
+# ai_writable: false = field hanya boleh diisi IT (AI tidak bisa mengisinya).
+
+stages:
+  - key: DATA
+    label: Data
+    fields:
+      - key: symptom
+        label: Gejala
+        description: Apa yang dialami user, dengan kata-kata konkret.
+      - key: error_message
+        label: Pesan error persis
+        description: Teks error apa adanya (salin, jangan diparafrasekan), termasuk kode error.
+        # boleh ditandai "tidak relevan" bila memang tidak ada pesan error
+      - key: scope_affected
+        label: Scope - yang terkena (IS)
+        description: User, PC, lokasi, OU, atau grup yang mengalami masalah.
+      - key: scope_not_affected
+        label: Scope - yang tidak terkena (IS NOT)
+        description: Pembanding yang mirip tetapi tidak mengalami masalah.
+      - key: since_and_changes
+        label: Sejak kapan & perubahan terakhir
+        description: >-
+          Kapan pertama kali terjadi, dan apa yang berubah sekitar waktu itu
+          (update Windows/aplikasi, GPO, instalasi, hardware/jaringan, password, dll).
+      - key: frequency
+        label: Frekuensi
+        description: Selalu, kadang-kadang (pola?), atau sekali.
+        required: false
+      - key: environment
+        label: Lingkungan
+        description: Versi OS/build, aplikasi dan versinya, domain/workgroup, jaringan.
+        required: false
+    guards: []
+
+  - key: HIPOTESIS
+    label: Hipotesis
+    fields: []
+    guards:
+      - name: hypotheses_count
+        params: {min: 2, max: 3}
+      - name: unique_priorities
+
+  - key: UJI
+    label: Uji
+    fields: []
+    guards:
+      - name: requires_proven_hypothesis
+      - name: proven_has_evidence
+    reverts: [HIPOTESIS, DATA]
+
+  - key: SOLUSI
+    label: Solusi
+    fields:
+      - key: solution_steps
+        label: Langkah solusi
+        description: Langkah perbaikan yang benar-benar diterapkan, berurutan.
+      - key: solution_applied_to
+        label: Diterapkan pada
+        description: PC/user/server mana solusi diterapkan dan kapan.
+    guards: []
+
+  - key: VERIFIKASI
+    label: Verifikasi
+    fields:
+      - key: verification_method
+        label: Cara verifikasi
+        description: Bagaimana dipastikan masalah hilang (uji ulang, konfirmasi user, observasi).
+      - key: verification_result
+        label: Hasil verifikasi
+        description: berhasil atau gagal. Hanya diisi IT.
+        choices: [berhasil, gagal]
+        ai_writable: false
+      - key: prevention
+        label: Pencegahan
+        description: Langkah agar tidak terulang.
+        required: false
+    guards:
+      - name: field_equals
+        params: {key: verification_result, value: berhasil}
+    reverts: [UJI, SOLUSI]
+
+  - key: DOKUMENTASI
+    label: Dokumentasi
+    fields: []
+    guards:
+      - name: kb_document_final
+
+  - key: SELESAI
+    label: Selesai
+    fields: []
+    guards: []

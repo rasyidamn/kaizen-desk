@@ -1,0 +1,10 @@
+C:\>ping 192.168.10.45
+
+Pinging 192.168.10.45 with 32 bytes of data:
+Request timed out.
+Request timed out.
+Reply from 192.168.10.45: bytes=32 time=3ms TTL=255
+Request timed out.
+
+Ping statistics for 192.168.10.45:
+    Packets: Sent = 4, Received = 1, Lost = 3 (75% loss),
