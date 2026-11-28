@@ -3,7 +3,7 @@ import tailwindcss from '@tailwindcss/vite'
 import react from '@vitejs/plugin-react'
 import { defineConfig } from 'vitest/config'
 
-const api = 'http://127.0.0.1:8000'
+const api = process.env.TC_API ?? 'http://127.0.0.1:8000'  // tc dev mengisi TC_API
 
 export default defineConfig({
   base: '/',

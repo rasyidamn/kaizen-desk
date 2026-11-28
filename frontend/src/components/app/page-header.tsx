@@ -9,8 +9,9 @@ import { SidebarTrigger } from "@/components/ui/sidebar"
 
 export interface Crumb { label: string; to?: string }
 
-/** Bar atas setiap halaman: tombol sidebar, breadcrumb, aksi di kanan. */
-export function PageHeader({ crumbs, actions }: { crumbs: Crumb[]; actions?: ReactNode }) {
+/** Bar atas setiap halaman: tombol sidebar, breadcrumb, aksi di kanan.
+ *  `title` (opsional) tampil sebagai item terakhir breadcrumb, mis. judul kasus + badge. */
+export function PageHeader({ crumbs, title, actions }: { crumbs: Crumb[]; title?: ReactNode; actions?: ReactNode }) {
   return (
     <header className="sticky top-0 z-20 flex h-14 shrink-0 items-center gap-2 border-b bg-background/85 px-4 backdrop-blur">
       <SidebarTrigger className="-ml-1" />
@@ -29,6 +30,12 @@ export function PageHeader({ crumbs, actions }: { crumbs: Crumb[]; actions?: Rea
               </BreadcrumbItem>
             </Fragment>
           ))}
+          {title && (
+            <>
+              <BreadcrumbSeparator />
+              <BreadcrumbItem className="min-w-0 flex-1">{title}</BreadcrumbItem>
+            </>
+          )}
         </BreadcrumbList>
       </Breadcrumb>
       {actions && <div className="flex shrink-0 items-center gap-2">{actions}</div>}

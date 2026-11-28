@@ -24,7 +24,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { Textarea } from "@/components/ui/textarea"
 import { showError } from "@/hooks/use-case-actions"
 import { api } from "@/lib/api"
-import { fmtDateTime } from "@/lib/format"
+import { caseCode, fmtDateTime } from "@/lib/format"
 import { articleMarkdown } from "@/lib/kb-preview"
 import type { DocView } from "@/lib/types"
 import { cn } from "@/lib/utils"
@@ -42,7 +42,7 @@ const REVIEWER_KEY = "tc-reviewer"
 export function DocReviewPage() {
   const id = Number(useParams().id)
   const q = useQuery({ queryKey: ["doc", id], queryFn: () => api.doc(id) })
-  const crumbs = [{ label: "Review Dokumen", to: "/docs" }, { label: q.data?.sections.judul || q.data?.case_title || `#${id}` }]
+  const crumbs = [{ label: "Review Dokumen", to: "/docs" }, { label: q.data?.sections.judul || q.data?.case_title || "Dokumen" }]
 
   if (q.isError) return <><PageHeader crumbs={crumbs} /><div className="p-6"><ErrorState error={q.error} onRetry={() => q.refetch()} /></div></>
   if (!q.data) return <><PageHeader crumbs={crumbs} /><div className="grid gap-3 p-6"><Skeleton className="h-16" /><Skeleton className="h-[60vh]" /></div></>
@@ -102,7 +102,7 @@ function Review({ doc, crumbs }: { doc: DocView; crumbs: { label: string; to?: s
   return (
     <div className="flex min-h-svh flex-col">
       <PageHeader crumbs={crumbs} actions={
-        <Button variant="outline" size="sm" asChild><Link to={`/cases/${doc.case_id}`}>Kasus #{doc.case_id} <ArrowUpRight /></Link></Button>
+        <Button variant="outline" size="sm" asChild><Link to={`/cases/${doc.case_id}`}>Kasus {caseCode(doc.case_id)} <ArrowUpRight /></Link></Button>
       } />
 
       <div className="mx-auto w-full max-w-[1600px] flex-1 px-4 pt-5 pb-28 md:px-6">

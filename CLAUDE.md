@@ -18,7 +18,8 @@ Rencana lengkap & status fase: lihat README (bagian Fase).
 - Hanya data dummy. `.env` tidak di-commit.
 
 ## Stack
-Python ≥3.12 (dev: 3.14), FastAPI, SQLModel/SQLite (datetime wajib tz-aware: `models.utcnow()`), uv, pytest; UI React (lihat di bawah).
+Python ≥3.12 (dev: 3.14), FastAPI, SQLModel/SQLite (datetime wajib tz-aware: `models.utcnow()`), Alembic
+(`app/migrations/`; ubah model → `uv run alembic revision --autogenerate`, `init_db` = upgrade head), uv, pytest; UI React (lihat di bawah).
 
 ## Peta kode AI
 `app/ai/providers/` (base, openai_compat, fake, factory) · `schemas.py` (output per tahap) ·
@@ -80,6 +81,7 @@ AICallLog, KBDocument); jangan tambah kolom hanya untuk metrik. Kegagalan AI fin
 ## Perintah
 - `uv sync` · `uv run pytest -q`
 - `uv run tc init-db | seed | ai-check | serve | backup | export-case <id>`
+- `uv run tc dev`: backend reload + Vite HMR di :5173 (proxy `/api` via env `TC_API`).
 - Dev AI: Gemini tier gratis via openai_compat (data dummy saja). `gemini-3.5-flash` teruji OK; `gemini-3.8-flash` timeout.
 
 ## Cara kerja dengan user
@@ -92,6 +94,10 @@ Tanpa tutorial. Bahasa UI/prompt/KB: Indonesia.
 - Terbukti = ≥1 uji "mendukung" + catatan bukti IS/IS NOT (dicek di board dan di gerbang).
 - Mundur tahap: UJI→HIPOTESIS/DATA, VERIFIKASI→UJI/SOLUSI, oleh IT dengan alasan.
 - Usulan AI (field & hipotesis) langsung masuk papan dengan source=ai; AI tidak menimpa isian IT.
+- Metadata kasus (pelapor, kontak, hostname, departemen dari `config/departments.yaml`, prioritas) diubah lewat
+  `board.update_case_info` (hanya IT). Data pribadi: JANGAN dimasukkan ke prompt AI (`board_snapshot`) atau KB.
+- Migrasi: `app.db.migration_transaction` membuat DDL ikut transaksi. Request biasa tetap memakai perilaku bawaan
+  driver (jangan pasang BEGIN global: request AI yang lama akan menahan snapshot baca).
 - Review dokumen: draf → "Kirim untuk review" → reviewer (isi nama, wajib) memilih Setujui (ekspor kb/, kasus selesai) /
   Minta revisi (alasan, kembali draf) / Tolak (alasan, kasus selesai tanpa artikel).
   % disetujui = disetujui / (disetujui + ditolak).

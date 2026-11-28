@@ -1,4 +1,5 @@
 import type {
+  CaseInfo, Options,
   CaseDetail, CaseList, CaseResponse, DocList, DocView, MetricsSummary, NavCounts,
 } from "@/lib/types"
 
@@ -54,11 +55,13 @@ const enc = encodeURIComponent
 export const api = {
   nav: () => request<NavCounts>("GET", "/api/nav"),
 
-  cases: (p: { q?: string; status?: string; stage?: string }) => {
+  cases: (p: { q?: string; status?: string; stage?: string; department?: string; sort?: string; dir?: string }) => {
     const qs = new URLSearchParams(Object.entries(p).filter(([, v]) => v) as [string, string][])
     return request<CaseList>("GET", `/api/cases?${qs}`)
   },
-  createCase: (title: string, ticket_no: string) => request<CaseResponse>("POST", "/api/cases", { title, ticket_no }),
+  createCase: (info: CaseInfo) => request<CaseResponse>("POST", "/api/cases", info),
+  updateCase: (id: number, info: CaseInfo) => request<CaseResponse>("PATCH", `/api/cases/${id}`, info),
+  options: () => request<Options>("GET", "/api/options"),
   case: (id: number) => request<CaseDetail>("GET", `/api/cases/${id}`),
   exportUrl: (id: number) => `/api/cases/${id}/export`,
   attachmentUrl: (id: number) => `/attachments/${id}`,

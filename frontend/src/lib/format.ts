@@ -1,7 +1,8 @@
 import { formatDistanceToNowStrict } from "date-fns"
 import { id as localeId } from "date-fns/locale"
 
-import type { CaseStatus, DocStatus, FieldStatus, HypStatus, Outcome, StageKey } from "@/lib/types"
+import type {
+  CasePriority, CaseStatus, DocStatus, FieldStatus, HypStatus, Outcome, StageKey } from "@/lib/types"
 
 const TZ = "Asia/Jakarta"
 
@@ -47,6 +48,11 @@ export function fmtBytes(n: number): string {
   return `${(n / 1024 / 1024).toFixed(1)} MB`
 }
 
+/** Kode kasus untuk user, mis. KS-0003. Cermin dari app/api/views.py:case_code. */
+export function caseCode(id: number): string {
+  return `KS-${String(id).padStart(4, "0")}`
+}
+
 export const STAGES: StageKey[] = ["DATA", "HIPOTESIS", "UJI", "SOLUSI", "VERIFIKASI", "DOKUMENTASI", "SELESAI"]
 
 export const STAGE_LABEL: Record<StageKey, string> = {
@@ -63,6 +69,15 @@ export const STAGE_TONE: Record<StageKey, string> = {
   VERIFIKASI: "bg-teal-500/10 text-teal-700 dark:text-teal-300 ring-teal-500/20",
   DOKUMENTASI: "bg-indigo-500/10 text-indigo-700 dark:text-indigo-300 ring-indigo-500/20",
   SELESAI: "bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 ring-emerald-500/20",
+}
+
+export const PRIORITIES: CasePriority[] = ["low", "medium", "high", "critical"]
+export const PRIORITY_LABEL: Record<CasePriority, string> = { low: "Rendah", medium: "Sedang", high: "Tinggi", critical: "Kritis" }
+export const PRIORITY_TONE: Record<CasePriority, string> = {
+  low: "bg-muted text-muted-foreground ring-border",
+  medium: "bg-sky-500/10 text-sky-700 dark:text-sky-300 ring-sky-500/20",
+  high: "bg-amber-500/10 text-amber-700 dark:text-amber-300 ring-amber-500/25",
+  critical: "bg-red-500/10 text-red-700 dark:text-red-300 ring-red-500/25",
 }
 
 export const CASE_STATUS_LABEL: Record<CaseStatus, string> = { open: "Berjalan", closed: "Selesai" }

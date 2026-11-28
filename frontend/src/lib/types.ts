@@ -2,6 +2,7 @@
 
 export type StageKey = "DATA" | "HIPOTESIS" | "UJI" | "SOLUSI" | "VERIFIKASI" | "DOKUMENTASI" | "SELESAI"
 export type CaseStatus = "open" | "closed"
+export type CasePriority = "low" | "medium" | "high" | "critical"
 export type FieldStatus = "empty" | "filled" | "unknown" | "not_relevant"
 export type HypStatus = "open" | "testing" | "rejected" | "proven"
 export type Outcome = "pending" | "supports" | "refutes" | "inconclusive"
@@ -54,9 +55,17 @@ export interface Capabilities {
 }
 
 export interface CaseSummary {
-  id: number; title: string; ticket_no: string | null; stage: StageKey; stage_label: string; stage_index: number
+  id: number; code: string; title: string; ticket_no: string | null; stage: StageKey; stage_label: string; stage_index: number
   status: CaseStatus; created_at: string; closed_at: string | null; last_activity: string | null
+  reporter_name: string | null; reporter_contact: string | null; hostname: string | null; department: string | null
+  priority: CasePriority
 }
+/** Body POST /api/cases dan PATCH /api/cases/{id}. */
+export interface CaseInfo {
+  title: string; ticket_no: string; reporter_name: string; reporter_contact: string; hostname: string
+  department: string; priority: CasePriority
+}
+export interface Options { departments: string[] }
 export interface CaseDetail extends CaseSummary {
   stages: StageView[]; gate: GateView; reverts: StageKey[]; suggest_advance: boolean; retry_message_id: number | null
   field_groups: FieldGroup[]; hypotheses: HypothesisView[]; messages: MessageView[]; attachments: AttachmentView[]

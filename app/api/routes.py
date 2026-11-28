@@ -2,6 +2,7 @@
 (tidak ada endpoint yang bertindak sebagai AI). Mutasi kasus mengembalikan CaseResponse (papan terbaru)."""
 
 import json
+import re
 from typing import Annotated, Literal
 
 from fastapi import APIRouter, Depends, FastAPI, Form, HTTPException, Request, UploadFile
@@ -17,6 +18,7 @@ from app.api.views import case_detail, case_summary, doc_view, last_activity_map
 from app.backup import export_case
 from app.domain import board, state_machine as sm
 from app.domain.errors import DomainError, ForbiddenActor, GateBlocked
+from app.domain.options import get_departments
 from app.domain.stages import Stage, get_config
 from app.kb import workflow
 from app.metrics import summary
@@ -57,31 +59,67 @@ def _ok(s: Session, case: Case, settings: Settings, notice: str | None = None, a
 
 # ---------- kasus ----------
 
+PRIORITY_RANK = {"low": 0, "medium": 1, "high": 2, "critical": 3}
+CODE_QUERY = re.compile(r"^(?:ks-?)?0*(\d{1,9})$", re.I)
+SORT_DEFAULT_DIR = {"id": "asc", "stage": "asc", "activity": "desc", "priority": "desc"}
+
+
+def _sort_cases(cases: list[Case], sort: str, direction: str, last: dict[int, object]) -> list[Case]:
+    """Urutkan daftar kasus. Kasus tanpa aktivitas selalu di bawah saat sort=activity."""
+    if sort not in SORT_DEFAULT_DIR:
+        sort, direction = "activity", ""
+    desc = (direction if direction in ("asc", "desc") else SORT_DEFAULT_DIR[sort]) == "desc"
+    if sort == "id":
+        return sorted(cases, key=lambda c: c.id, reverse=desc)
+    if sort == "stage":
+        return sorted(cases, key=lambda c: (Stage(c.stage).index, c.id), reverse=desc)
+    if sort == "priority":  # pengurut kedua: kasus lama dulu pada prioritas sama
+        return sorted(cases, key=lambda c: (PRIORITY_RANK[c.priority.value] * (-1 if desc else 1), c.id))
+    with_ts = sorted((c for c in cases if last.get(c.id)), key=lambda c: (last[c.id], c.id), reverse=desc)
+    return with_ts + sorted((c for c in cases if not last.get(c.id)), key=lambda c: c.id)
+
+
 @router.get("/cases", response_model=S.CaseList)
-def list_cases(s: SessionDep, q: str = "", status: str = "", stage: str = ""):
-    base = select(Case).order_by(Case.id.desc())
+def list_cases(s: SessionDep, q: str = "", status: str = "", stage: str = "", department: str = "",
+               sort: str = "activity", dir: str = ""):
+    base = select(Case).order_by(Case.id)
     if q.strip():
         like = f"%{q.strip()}%"
-        base = base.where(Case.title.ilike(like) | Case.ticket_no.ilike(like))
+        cond = (Case.title.ilike(like) | Case.ticket_no.ilike(like) | Case.reporter_name.ilike(like)
+                | Case.hostname.ilike(like))
+        if m := CODE_QUERY.match(q.strip()):  # KS-0003, ks-3, 0003, 3
+            cond = cond | (Case.id == int(m.group(1)))
+        base = base.where(cond)
     if stage in {st.value for st in Stage}:
         base = base.where(Case.stage == stage)
+    if department:
+        base = base.where(Case.department == department)
     every = s.exec(base).all()
     counts = {"all": len(every), "open": sum(c.status == CaseStatus.OPEN for c in every),
               "closed": sum(c.status == CaseStatus.CLOSED for c in every)}
     items = [c for c in every if status not in ("open", "closed") or c.status.value == status]
     labels, last = _stage_labels(), last_activity_map(s)
+    items = _sort_cases(items, sort, dir, last)
     return S.CaseList(items=[case_summary(c, labels, last) for c in items], counts=counts)
 
 
-class NewCase(BaseModel):
-    title: str
-    ticket_no: str | None = None
-
-
 @router.post("/cases", response_model=S.CaseResponse, status_code=201)
-def create_case(body: NewCase, s: SessionDep, settings: SettingsDep):
-    case = board.create_case(s, body.title, (body.ticket_no or "").strip() or None)
+def create_case(body: S.CaseInfo, s: SessionDep, settings: SettingsDep):
+    info = body.model_dump()
+    case = board.create_case(s, info.pop("title"), info.pop("ticket_no"), **info)
     return _ok(s, case, settings)
+
+
+@router.patch("/cases/{case_id}", response_model=S.CaseResponse)
+def update_case(case_id: int, body: S.CaseInfo, s: SessionDep, settings: SettingsDep):
+    case = load_case(s, case_id)
+    changed = board.update_case_info(s, case, Actor.IT, **body.model_dump())
+    return _ok(s, case, settings, notice="Detail kasus disimpan." if changed else "Tidak ada perubahan.")
+
+
+@router.get("/options", response_model=S.Options)
+def options():
+    return S.Options(departments=get_departments())
 
 
 @router.get("/cases/{case_id}", response_model=S.CaseDetail)
@@ -118,11 +156,13 @@ def _run_ai(request: Request, s: Session, case: Case, msg: Message, settings: Se
 
 
 @router.post("/cases/{case_id}/messages", response_model=S.CaseResponse)
-async def post_message(request: Request, case_id: int, s: SessionDep, settings: SettingsDep,
-                       text: Annotated[str, Form()] = "", files: list[UploadFile] | None = None):
+def post_message(request: Request, case_id: int, s: SessionDep, settings: SettingsDep,
+                 text: Annotated[str, Form()] = "", files: list[UploadFile] | None = None):
+    # Sengaja `def` (bukan async): panggilan AI bersifat blocking dan bisa lama. FastAPI menjalankan handler
+    # sync di thread pool, jadi request lain tetap dilayani selama AI berpikir.
     case = load_case(s, case_id)
     limit = settings.max_upload_mb * 1024 * 1024 + 1
-    uploads = [(f.filename, await f.read(limit)) for f in files or [] if f.filename]
+    uploads = [(f.filename, f.file.read(limit)) for f in files or [] if f.filename]
     msg = orchestrator.post_it_message(s, case, text, uploads, settings)  # DomainError → 400, tanpa efek
     return _run_ai(request, s, case, msg, settings)
 
@@ -240,9 +280,9 @@ def add_test(case_id: int, hyp_id: int, body: TestBody, s: SessionDep, settings:
 
 
 @router.post("/cases/{case_id}/tests/{test_id}/result", response_model=S.CaseResponse)
-async def record_test_result(case_id: int, test_id: int, s: SessionDep, settings: SettingsDep,
-                             actual_output: Annotated[str, Form()] = "", outcome: Annotated[str, Form()] = "",
-                             file: UploadFile | None = None):
+def record_test_result(case_id: int, test_id: int, s: SessionDep, settings: SettingsDep,
+                       actual_output: Annotated[str, Form()] = "", outcome: Annotated[str, Form()] = "",
+                       file: UploadFile | None = None):
     case = load_case(s, case_id)
     try:
         oc = TestOutcome(outcome)
@@ -251,7 +291,7 @@ async def record_test_result(case_id: int, test_id: int, s: SessionDep, settings
     att = None
     try:
         if file and file.filename:
-            data = await file.read(settings.max_upload_mb * 1024 * 1024 + 1)
+            data = file.file.read(settings.max_upload_mb * 1024 * 1024 + 1)
             att = att_mod.save_attachment(s, case, file.filename, data, settings)
         board.record_test_result(s, case, test_id, actual_output, oc, Actor.IT, att.id if att else None)
     except DomainError:

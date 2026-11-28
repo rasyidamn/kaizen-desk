@@ -1,9 +1,11 @@
 # 3 kasus contoh KARANGAN (data dummy) untuk development/demo.
 # stage: tahap akhir setelah seed (DATA atau HIPOTESIS).
+# info: metadata kasus (nama & PC karangan).
 # messages[].attachments: path relatif terhadap folder seed/.
 
 - title: AkunPro hanya jalan sebagai admin
   ticket_no: TKT-2026-0412
+  info: {reporter_name: Dewi Lestari, reporter_contact: ext 231, hostname: KEU-PC03, department: Keuangan, priority: high}
   stage: HIPOTESIS
   messages:
     - role: it
@@ -40,6 +42,7 @@
 
 - title: "Drive share S: (Keuangan) tidak muncul"
   ticket_no: TKT-2026-0418
+  info: {reporter_name: Andi Pratama, reporter_contact: ext 207, hostname: KEU-PC07, department: Keuangan, priority: medium}
   stage: DATA
   messages:
     - role: it
@@ -68,6 +71,7 @@
 
 - title: Printer jaringan Keuangan sering offline
   ticket_no: null
+  info: {reporter_name: Rina Wulandari, hostname: KEU-PC02, department: Keuangan, priority: low}
   stage: DATA
   messages:
     - role: it

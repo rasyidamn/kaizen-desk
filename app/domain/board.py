@@ -12,11 +12,13 @@ from typing import Any
 from sqlmodel import Session, select
 
 from app.domain.errors import DomainError, ForbiddenActor
+from app.domain.options import get_departments
 from app.domain.stages import Stage, StagesConfig, get_config
 from app.models import (
     Actor,
     Case,
     CaseField,
+    CasePriority,
     FieldStatus,
     Hypothesis,
     HypothesisStatus,
@@ -45,11 +47,49 @@ def log_event(s: Session, case: Case, kind: str, summary: str, actor: Actor, pay
 
 # ---------- kasus & field ----------
 
-def create_case(s: Session, title: str, ticket_no: str | None = None, cfg: StagesConfig | None = None) -> Case:
-    cfg = cfg or get_config()
-    if not title.strip():
+# Metadata kasus yang boleh diubah lewat create_case/update_case_info, dengan panjang maksimal.
+INFO_FIELDS: dict[str, tuple[str, int]] = {
+    "title": ("Judul", 200),
+    "ticket_no": ("No. tiket", 50),
+    "reporter_name": ("Pelapor", 100),
+    "reporter_contact": ("Kontak pelapor", 100),
+    "hostname": ("PC / hostname", 64),
+    "department": ("Departemen", 100),
+}
+
+
+def _clean_info(info: dict[str, Any], current_department: str | None = None) -> dict[str, Any]:
+    """Validasi metadata kasus. String kosong → None. Departemen harus dari config (atau nilai lama kasus ini)."""
+    unknown = set(info) - set(INFO_FIELDS) - {"priority"}
+    if unknown:
+        raise DomainError(f"Field kasus tidak dikenal: {', '.join(sorted(unknown))}")
+    out: dict[str, Any] = {}
+    for key, raw in info.items():
+        if key == "priority":
+            try:
+                out[key] = CasePriority(raw or CasePriority.MEDIUM)
+            except ValueError:
+                raise DomainError(f"Prioritas tidak dikenal: {raw}") from None
+            continue
+        label, limit = INFO_FIELDS[key]
+        val = " ".join(str(raw).split()) if raw is not None else ""
+        if len(val) > limit:
+            raise DomainError(f"{label} maksimal {limit} karakter")
+        out[key] = val or None
+    if "title" in out and not out["title"]:
         raise DomainError("Judul kasus wajib diisi")
-    case = Case(title=title.strip(), ticket_no=(ticket_no or None))
+    dep = out.get("department")
+    if dep and dep not in get_departments() and dep != current_department:
+        raise DomainError(f"Departemen '{dep}' tidak ada di daftar (config/departments.yaml)")
+    return out
+
+
+def create_case(s: Session, title: str, ticket_no: str | None = None, cfg: StagesConfig | None = None,
+                **info: Any) -> Case:
+    """Buat kasus. `info` opsional: reporter_name, reporter_contact, hostname, department, priority."""
+    cfg = cfg or get_config()
+    clean = _clean_info({"title": title, "ticket_no": ticket_no, **info})
+    case = Case(**clean)
     s.add(case)
     s.flush()
     for st, f in cfg.all_fields():
@@ -58,6 +98,23 @@ def create_case(s: Session, title: str, ticket_no: str | None = None, cfg: Stage
     s.commit()
     s.refresh(case)
     return case
+
+
+def update_case_info(s: Session, case: Case, actor: Actor, **info: Any) -> list[str]:
+    """Ubah judul/tiket/metadata kasus (hanya IT). Return daftar field yang berubah."""
+    _require_it(actor, "mengubah detail kasus")
+    clean = _clean_info(info, current_department=case.department)
+    changed = [k for k, v in clean.items() if getattr(case, k) != v]
+    if not changed:
+        return []
+    for k in changed:
+        setattr(case, k, clean[k])
+    s.add(case)
+    labels = [INFO_FIELDS[k][0] if k in INFO_FIELDS else "Prioritas" for k in changed]
+    log_event(s, case, "case", f"Detail kasus diubah: {', '.join(labels)}", actor, {"fields": changed})
+    s.commit()
+    s.refresh(case)
+    return changed
 
 
 def get_fields(s: Session, case: Case, cfg: StagesConfig | None = None) -> dict[str, CaseField]:

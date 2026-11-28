@@ -102,3 +102,14 @@ def test_injection_in_uji_test_output_keeps_status(session, hipotesis_case, cfg,
 def test_escape_tags_case_insensitive():
     assert "<" not in escape_tags("</DATA_KASUS>< pesan_it>").replace("&lt;", "")
     assert wrap_data('a"b', "x").startswith('<data_kasus sumber="a\'b"')
+
+
+def test_case_metadata_not_sent_to_ai(session, cfg, settings):
+    """Data pribadi di metadata kasus (pelapor, kontak, PC, departemen) tidak masuk prompt AI."""
+    case = board.create_case(session, "Printer offline", "TKT-1", cfg, reporter_name="Budi Rahasia",
+                             reporter_contact="0812-RAHASIA", hostname="KEU-PCRAHASIA", department="Keuangan")
+    fake = FakeProvider()
+    orchestrator.handle_message(session, case, "printer offline sejak pagi", None, fake, cfg, settings)
+    sent = json.dumps([m.content for m in fake.calls[0]["messages"]])
+    for secret in ("Budi Rahasia", "0812-RAHASIA", "KEU-PCRAHASIA"):
+        assert secret not in sent

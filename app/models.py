@@ -23,6 +23,13 @@ class CaseStatus(StrEnum):
     CLOSED = "closed"
 
 
+class CasePriority(StrEnum):
+    LOW = "low"
+    MEDIUM = "medium"
+    HIGH = "high"
+    CRITICAL = "critical"
+
+
 class FieldStatus(StrEnum):
     EMPTY = "empty"
     FILLED = "filled"
@@ -62,6 +69,12 @@ class Case(SQLModel, table=True):
     created_at: datetime = Field(default_factory=utcnow)
     closed_at: datetime | None = None
     created_by: int | None = None
+    # Metadata administrasi (data pribadi): tidak dikirim ke AI dan tidak masuk artikel KB.
+    reporter_name: str | None = None
+    reporter_contact: str | None = None
+    hostname: str | None = None
+    department: str | None = None  # salah satu nilai config/departments.yaml
+    priority: CasePriority = CasePriority.MEDIUM
 
 
 class CaseField(SQLModel, table=True):

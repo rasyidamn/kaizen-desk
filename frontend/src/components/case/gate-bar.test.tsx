@@ -1,4 +1,4 @@
-import { render, screen } from "@testing-library/react"
+import { fireEvent, render, screen } from "@testing-library/react"
 import { MemoryRouter } from "react-router"
 import { describe, expect, it, vi } from "vitest"
 
@@ -23,6 +23,8 @@ describe("GateBar", () => {
   it("Lanjut nonaktif dan syarat ditampilkan bila gerbang belum terpenuhi", () => {
     const btn = renderGate({ gate: { ok: false, unmet: ["Field 'Gejala' belum terpenuhi"] } })
     expect(btn).toBeDisabled()
+    expect(screen.queryByText("Field 'Gejala' belum terpenuhi")).not.toBeInTheDocument()
+    fireEvent.click(screen.getByRole("button", { name: /1 syarat belum terpenuhi/ }))
     expect(screen.getByText("Field 'Gejala' belum terpenuhi")).toBeInTheDocument()
   })
 

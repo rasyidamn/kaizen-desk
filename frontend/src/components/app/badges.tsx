@@ -1,11 +1,15 @@
 import { cn } from "@/lib/utils"
-import { CASE_STATUS_LABEL, DOC_STATUS_LABEL, STAGE_LABEL, STAGE_TONE } from "@/lib/format"
-import type { CaseStatus, DocStatus, StageKey } from "@/lib/types"
+import { CASE_STATUS_LABEL, DOC_STATUS_LABEL, PRIORITY_LABEL, PRIORITY_TONE, STAGE_LABEL, STAGE_TONE } from "@/lib/format"
+import type { CasePriority, CaseStatus, DocStatus, StageKey } from "@/lib/types"
 
 const pill = "inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-xs font-medium ring-1 ring-inset whitespace-nowrap"
 
 export function StageBadge({ stage, className }: { stage: StageKey; className?: string }) {
   return <span className={cn(pill, STAGE_TONE[stage], className)}>{STAGE_LABEL[stage]}</span>
+}
+
+export function PriorityBadge({ priority, className }: { priority: CasePriority; className?: string }) {
+  return <span className={cn(pill, PRIORITY_TONE[priority], className)} title="Prioritas">{PRIORITY_LABEL[priority]}</span>
 }
 
 export function CaseStatusBadge({ status }: { status: CaseStatus }) {

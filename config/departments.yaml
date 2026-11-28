@@ -1,0 +1,11 @@
+# Daftar departemen/lokasi untuk metadata kasus (data dummy). Urutan = urutan di pilihan UI.
+# Nilai yang sudah dipakai kasus lama tetap tampil walau dihapus dari daftar ini.
+departments:
+  - Keuangan
+  - HRD
+  - Marketing
+  - Operasional
+  - Gudang
+  - Direksi
+  - Umum
+  - IT

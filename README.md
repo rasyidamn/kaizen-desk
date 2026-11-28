@@ -32,6 +32,18 @@ uv run tc seed              # 3 kasus contoh (data dummy)
 uv run tc serve             # http://127.0.0.1:8000
 ```
 
+**Mode pengembangan** (perubahan kode langsung aktif tanpa restart):
+
+```bash
+uv run tc dev               # buka http://localhost:5173
+```
+- Backend auto-reload bila file di `app/`, `prompts/`, atau `config/` berubah.
+- Frontend lewat Vite dengan hot reload: perubahan di `frontend/src` langsung tampil tanpa refresh. `/api`
+  diteruskan ke backend.
+- Butuh Node + `frontend/node_modules` (`cd frontend && npm ci`). `--no-ui` = backend saja. Ctrl+C menghentikan
+  keduanya.
+- `frontend/dist` (yang disajikan `tc serve`) baru berubah setelah `npm run build`.
+
 Opsi: `uv run tc serve --host 0.0.0.0 --port 8000 --reload`. Belum ada login: jalankan hanya di jaringan internal.
 
 Test: `uv run pytest -q`
@@ -53,6 +65,17 @@ UI baru ada di folder `frontend/` (Vite + React + TypeScript + Tailwind + shadcn
 - Jalankan `npm` hanya di Windows. `node_modules` berisi binary per OS, sama seperti `.venv`.
 - API JSON ada di `/api/...` (lihat `app/api/routes.py`). Semua aksi tetap lewat fungsi domain yang sama, dan
   aktornya selalu IT.
+
+## Detail kasus (metadata)
+Saat membuat kasus atau lewat menu ⋯ → **Detail kasus…** (atau klik judul kasus), isi:
+- pelapor + kontak;
+- PC / hostname;
+- departemen;
+- prioritas (Rendah/Sedang/Tinggi/Kritis).
+
+Semuanya opsional. Daftar departemen ada di `config/departments.yaml`. Field ini **tidak dikirim ke AI** dan
+**tidak masuk artikel KB**, karena berisi data pribadi. Setiap perubahan dicatat di timeline. Di daftar kasus,
+prioritas bisa di-sort, departemen bisa difilter, dan pencarian mencakup pelapor serta PC.
 
 ## Mengganti model AI
 Semua lewat `.env`; logika aplikasi tidak berubah. Model **harus mendukung input gambar (vision)**.
@@ -122,8 +145,12 @@ termasuk malam dan akhir pekan.
 
 ## Data, backup & restore
 - Database: `data/app.db` (SQLite). Lampiran: `data/attachments/`. Log mentah AI: `data/logs/`. Artikel KB: `kb/`.
-- Skema database dibuat dengan `create_all` (tanpa migrasi). Bila kolom berubah di versi berikutnya, perlu
-  migrasi (rencana: Alembic).
+- Skema database dikelola **Alembic** (`app/migrations/`). `tc init-db` dan `tc serve` otomatis menjalankan
+  migrasi yang belum diterapkan, jadi setelah update kode cukup jalankan ulang server. Database lama (sebelum
+  Alembic) otomatis ditandai sebagai versi awal; datanya tidak berubah.
+- Setelah mengubah `app/models.py`, buat migrasi lalu periksa isinya:
+  `uv run alembic revision --autogenerate -m "tambah kolom x"`. Test `tests/test_migrations.py` gagal bila model
+  berubah tanpa migrasi.
 
 **Backup** (aman saat server berjalan; memakai SQLite backup API, bukan salin file):
 ```powershell

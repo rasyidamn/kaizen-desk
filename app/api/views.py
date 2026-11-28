@@ -25,11 +25,21 @@ def last_activity_map(s: Session) -> dict[int, object]:
     return dict(s.exec(select(TimelineEvent.case_id, func.max(TimelineEvent.ts)).group_by(TimelineEvent.case_id)).all())
 
 
+CASE_CODE_PREFIX = "KS-"
+
+
+def case_code(case_id: int) -> str:
+    """Kode kasus tetap untuk user (mirip PROJ-123 di Jira). Cermin: frontend/src/lib/format.ts:caseCode."""
+    return f"{CASE_CODE_PREFIX}{case_id:04d}"
+
+
 def case_summary(case: Case, labels: dict[str, str], last: dict[int, object]) -> S.CaseSummary:
     return S.CaseSummary(
-        id=case.id, title=case.title, ticket_no=case.ticket_no, stage=case.stage, stage_label=labels[case.stage],
+        id=case.id, code=case_code(case.id), title=case.title, ticket_no=case.ticket_no, stage=case.stage, stage_label=labels[case.stage],
         stage_index=Stage(case.stage).index, status=case.status.value, created_at=case.created_at,
-        closed_at=case.closed_at, last_activity=last.get(case.id))
+        closed_at=case.closed_at, last_activity=last.get(case.id),
+        reporter_name=case.reporter_name, reporter_contact=case.reporter_contact, hostname=case.hostname,
+        department=case.department, priority=case.priority.value)
 
 
 def attachment_view(a: Attachment) -> S.AttachmentView:

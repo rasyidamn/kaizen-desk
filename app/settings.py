@@ -12,6 +12,7 @@ class Settings(BaseSettings):
     database_url: str = f"sqlite:///{ROOT / 'data' / 'app.db'}"
     data_dir: Path = ROOT / "data"
     stages_config: Path = ROOT / "config" / "stages.yaml"
+    departments_config: Path = ROOT / "config" / "departments.yaml"
     prompts_dir: Path = ROOT / "prompts"
     kb_dir: Path = ROOT / "kb"
 

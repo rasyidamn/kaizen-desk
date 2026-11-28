@@ -22,7 +22,7 @@ def seed(s: Session, settings: Settings | None = None, seed_dir: Path = SEED_DIR
     cfg = get_config()
     created = []
     for spec in yaml.safe_load((seed_dir / "cases.yaml").read_text(encoding="utf-8")):
-        case = board.create_case(s, spec["title"], spec.get("ticket_no"), cfg)
+        case = board.create_case(s, spec["title"], spec.get("ticket_no"), cfg, **spec.get("info", {}))
         for m in spec.get("messages", []):
             if m["role"] == "it":
                 msg = Message(case_id=case.id, stage=Stage.DATA.value, role=Actor.IT, content=m["content"].strip())

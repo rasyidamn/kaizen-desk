@@ -10,7 +10,7 @@ import { Skeleton } from "@/components/ui/skeleton"
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { api } from "@/lib/api"
-import { DOC_STATUS_LABEL, fmtDateTime, fmtRelative } from "@/lib/format"
+import { caseCode, DOC_STATUS_LABEL, fmtDateTime, fmtRelative } from "@/lib/format"
 import type { DocStatus } from "@/lib/types"
 
 const ORDER: ("all" | DocStatus)[] = ["all", "in_review", "draft", "approved", "rejected"]
@@ -67,7 +67,7 @@ export function DocsPage() {
                       <TableCell className="max-w-0 pl-4">
                         <div className="truncate font-medium">{d.title}</div>
                         <Link to={`/cases/${d.case_id}`} onClick={(e) => e.stopPropagation()} className="text-xs text-muted-foreground hover:text-primary hover:underline">
-                          Kasus #{d.case_id}
+                          {caseCode(d.case_id)}
                         </Link>
                       </TableCell>
                       <TableCell><DocStatusBadge status={d.status} /></TableCell>

@@ -125,5 +125,43 @@ def serve(host: str = "127.0.0.1", port: int = 8000, reload: bool = False):
     uvicorn.run("app.main:app", host=host, port=port, reload=reload)
 
 
+@app.command()
+def dev(port: int = 8000, ui_port: int = 5173, ui: bool = typer.Option(True, help="Jalankan juga Vite dev server")):
+    """Mode pengembangan: server auto-reload + frontend dengan hot reload. Buka http://localhost:5173."""
+    import shutil
+    import subprocess
+
+    import uvicorn
+
+    frontend = ROOT / "frontend"
+    vite = None
+    if ui:
+        npm = shutil.which("npm")
+        if not npm:
+            typer.secho("npm tidak ditemukan: frontend tidak dijalankan (pakai --no-ui untuk menyembunyikan pesan ini).",
+                        fg="yellow")
+        elif not (frontend / "node_modules").is_dir():
+            typer.secho("frontend/node_modules belum ada. Jalankan dulu: cd frontend && npm ci", fg="red")
+            raise typer.Exit(1)
+        else:
+            import os
+
+            env = {**os.environ, "TC_API": f"http://127.0.0.1:{port}"}  # proxy /api Vite → backend ini
+            vite = subprocess.Popen([npm, "run", "dev", "--", "--port", str(ui_port), "--strictPort"], cwd=frontend, env=env)
+            typer.secho(f"Frontend (hot reload): http://localhost:{ui_port}", fg="green")
+    try:
+        # Backend di-reload bila kode Python, prompt, atau config tahap berubah. data/ tidak dipantau.
+        uvicorn.run("app.main:app", host="127.0.0.1", port=port, reload=True,
+                    reload_dirs=[str(ROOT / d) for d in ("app", "prompts", "config")],
+                    reload_includes=["*.py", "*.md", "*.yaml"])
+    finally:
+        if vite and vite.poll() is None:
+            vite.terminate()
+            try:
+                vite.wait(5)
+            except subprocess.TimeoutExpired:
+                vite.kill()
+
+
 if __name__ == "__main__":
     app()

@@ -60,6 +60,105 @@ def test_list_search_filter_and_counts(api):
     assert item["stage_label"] and item["stage_index"] == 0 and item["last_activity"]
 
 
+def test_list_sorting(api):
+    c, *_ = api
+    for t in ("A", "B", "C"):
+        new_case(c, t, None)
+    ids = lambda qs="": [x["id"] for x in c.get(f"/api/cases{qs}").json()["items"]]
+    assert ids() == [3, 2, 1]  # default: aktivitas terakhir, terbaru dulu
+    fill(c, 1)
+    assert ids() == [1, 3, 2]
+    assert ids("?sort=activity&dir=asc") == [2, 3, 1]
+    assert ids("?sort=id") == [1, 2, 3]
+    assert ids("?sort=id&dir=desc") == [3, 2, 1]
+    assert c.post("/api/cases/1/advance").status_code == 200
+    assert ids("?sort=stage") == [2, 3, 1]
+    assert ids("?sort=stage&dir=desc") == [1, 3, 2]
+    assert ids("?sort=ngawur&dir=asc") == ids()
+
+
+def test_case_code_and_search(api):
+    c, *_ = api
+    new_case(c, "Printer offline", "TKT-9")
+    new_case(c, "Drive S: hilang", None)
+    assert c.get("/api/cases/1").json()["code"] == "KS-0001"
+    assert {x["code"] for x in c.get("/api/cases").json()["items"]} == {"KS-0001", "KS-0002"}
+    titles = lambda q: [x["title"] for x in c.get("/api/cases", params={"q": q}).json()["items"]]
+    for q in ("KS-0002", "ks-2", "0002", " KS0002 "):
+        assert titles(q) == ["Drive S: hilang"], q
+    assert titles("printer") == ["Printer offline"]
+    assert titles("KS-0099") == []
+
+
+def test_ai_call_does_not_block_other_requests(settings):
+    """Selama AI memproses satu pesan, request lain harus tetap dilayani (handler tidak memblokir event loop)."""
+    import threading
+
+    entered, release = threading.Event(), threading.Event()
+
+    class SlowProvider(FakeProvider):
+        def chat(self, *a, **kw):
+            entered.set()
+            self.released = release.wait(10)
+            return super().chat(*a, **kw)
+
+    slow = SlowProvider()
+    engine = make_engine("sqlite:///:memory:", poolclass=StaticPool)
+    app = create_app(engine=engine, settings=settings, provider_factory=lambda: slow)
+    with TestClient(app) as c:  # satu event loop bersama untuk semua request
+        cid = new_case(c)["id"]
+        result = {}
+        t = threading.Thread(target=lambda: result.setdefault(
+            "r", c.post(f"/api/cases/{cid}/messages", data={"text": "printer offline"})))
+        t.start()
+        assert entered.wait(5), "provider tidak dipanggil"
+        assert c.get("/api/nav").status_code == 200  # macet di sini bila event loop terblokir
+        release.set()
+        t.join(10)
+    assert slow.released, "request lain baru dilayani setelah AI selesai (event loop terblokir)"
+    assert result["r"].status_code == 200
+
+
+INFO = {"title": "Printer Keuangan offline", "ticket_no": "TKT-7", "reporter_name": "Budi Santoso",
+        "reporter_contact": "ext 214", "hostname": "KEU-PC07", "department": "Keuangan", "priority": "high"}
+
+
+def test_case_metadata_create_edit_and_options(api):
+    c, *_ = api
+    assert "Keuangan" in c.get("/api/options").json()["departments"]
+    case = c.post("/api/cases", json=INFO).json()["case"]
+    assert {k: case[k] for k in INFO} == INFO
+    plain = new_case(c, "Tanpa detail", None)
+    assert plain["priority"] == "medium" and plain["reporter_name"] is None
+
+    body = {**INFO, "title": "  Printer   Keuangan sering offline ", "priority": "critical", "hostname": ""}
+    r = c.patch(f"/api/cases/{case['id']}", json=body).json()
+    assert r["case"]["title"] == "Printer Keuangan sering offline"
+    assert r["case"]["priority"] == "critical" and r["case"]["hostname"] is None
+    assert r["notice"] == "Detail kasus disimpan."
+    assert any(t["summary"].startswith("Detail kasus diubah") for t in r["case"]["timeline"])
+    assert c.patch(f"/api/cases/{case['id']}", json=body).json()["notice"] == "Tidak ada perubahan."
+
+    for bad in ({"title": "  "}, {"department": "Planet Mars"}, {"priority": "darurat"},
+                {"hostname": "x" * 65}):
+        r = c.patch(f"/api/cases/{case['id']}", json={**INFO, **bad})
+        assert r.status_code == 400, bad
+    assert c.post("/api/cases", json={**INFO, "department": "Planet Mars"}).status_code == 400
+
+
+def test_case_list_priority_department_and_search(api):
+    c, *_ = api
+    c.post("/api/cases", json={**INFO, "title": "A", "priority": "low", "department": "HRD", "hostname": "HRD-PC01"})
+    c.post("/api/cases", json={**INFO, "title": "B", "priority": "critical"})
+    c.post("/api/cases", json={**INFO, "title": "C", "priority": "high", "reporter_name": "Sari"})
+    titles = lambda qs: [x["title"] for x in c.get(f"/api/cases{qs}").json()["items"]]
+    assert titles("?sort=priority") == ["B", "C", "A"]
+    assert titles("?sort=priority&dir=asc") == ["A", "C", "B"]
+    assert titles("?department=HRD") == ["A"]
+    assert titles("?q=hrd-pc01") == ["A"]
+    assert titles("?q=sari") == ["C"]
+
+
 def test_create_validation_and_404(api):
     c, *_ = api
     r = c.post("/api/cases", json={"title": "  "})

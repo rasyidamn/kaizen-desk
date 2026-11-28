@@ -105,6 +105,7 @@ class Capabilities(BaseModel):
 
 class CaseSummary(BaseModel):
     id: int
+    code: str  # kode kasus yang ditampilkan ke user, mis. KS-0003 (id internal tidak ditampilkan)
     title: str
     ticket_no: str | None
     stage: str
@@ -114,6 +115,11 @@ class CaseSummary(BaseModel):
     created_at: datetime
     closed_at: datetime | None
     last_activity: datetime | None
+    reporter_name: str | None
+    reporter_contact: str | None
+    hostname: str | None
+    department: str | None
+    priority: str  # low | medium | high | critical
 
 
 class CaseDetail(CaseSummary):
@@ -138,6 +144,21 @@ class CaseResponse(BaseModel):
     case: CaseDetail
     notice: str | None = None
     ai_error: str | None = None  # pesan IT tersimpan, tapi AI gagal (state tidak berubah)
+
+
+class CaseInfo(BaseModel):
+    """Detail kasus yang bisa diisi saat membuat dan diedit IT (PATCH)."""
+    title: str
+    ticket_no: str | None = None
+    reporter_name: str | None = None
+    reporter_contact: str | None = None
+    hostname: str | None = None
+    department: str | None = None
+    priority: str = "medium"
+
+
+class Options(BaseModel):
+    departments: list[str]
 
 
 class CaseList(BaseModel):

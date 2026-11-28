@@ -1,8 +1,12 @@
 import { describe, expect, it } from "vitest"
 
-import { fmtBytes, fmtDuration, parseTs } from "@/lib/format"
+import { caseCode, fmtBytes, fmtDuration, parseTs } from "@/lib/format"
 
 describe("format", () => {
+  it("kode kasus", () => {
+    expect(caseCode(3)).toBe("KS-0003")
+    expect(caseCode(12345)).toBe("KS-12345")
+  })
   it("durasi", () => {
     expect(fmtDuration(null)).toBe("–")
     expect(fmtDuration(20)).toBe("< 1 m")

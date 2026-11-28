@@ -13,7 +13,7 @@ import { Skeleton } from "@/components/ui/skeleton"
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { api } from "@/lib/api"
-import { DOC_STATUS_LABEL, fmtDuration, STAGES, STAGE_LABEL } from "@/lib/format"
+import { caseCode, DOC_STATUS_LABEL, fmtDuration, STAGES, STAGE_LABEL } from "@/lib/format"
 import type { MetricsSummary } from "@/lib/types"
 
 const PERIODS = [["7", "7 hari"], ["30", "30 hari"], ["90", "90 hari"], ["", "Semua"]] as const
@@ -127,7 +127,7 @@ function Body({ m }: { m: MetricsSummary }) {
             {m.per_case.map((c) => (
               <TableRow key={c.case_id} className="cursor-pointer" onClick={() => navigate(`/cases/${c.case_id}`)}>
                 <TableCell className="max-w-72 pl-4">
-                  <Link to={`/cases/${c.case_id}`} className="block truncate font-medium hover:underline">#{c.case_id} {c.title}</Link>
+                  <Link to={`/cases/${c.case_id}`} className="block truncate font-medium hover:underline"><span className="font-mono text-xs font-normal text-muted-foreground">{caseCode(c.case_id)}</span> {c.title}</Link>
                 </TableCell>
                 <TableCell><StageBadge stage={c.stage} /></TableCell>
                 <TableCell className="text-right tabular">{fmtDuration(c.duration_s)}</TableCell>
