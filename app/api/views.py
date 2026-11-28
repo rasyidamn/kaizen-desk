@@ -39,7 +39,8 @@ def case_summary(case: Case, labels: dict[str, str], last: dict[int, object]) ->
         stage_index=Stage(case.stage).index, status=case.status.value, created_at=case.created_at,
         closed_at=case.closed_at, last_activity=last.get(case.id),
         reporter_name=case.reporter_name, reporter_contact=case.reporter_contact, hostname=case.hostname,
-        department=case.department, priority=case.priority.value)
+        department=case.department, priority=case.priority.value,
+        resolution=case.resolution.value if case.resolution else None)
 
 
 def attachment_view(a: Attachment) -> S.AttachmentView:
@@ -53,10 +54,13 @@ def case_detail(s: Session, case: Case, settings: Settings) -> S.CaseDetail:
     stage = Stage(case.stage)
     labels = _stage_labels()
     rows = board.get_fields(s, case, cfg)
+    closed = sm.last_close(s, case)
+    # Kasus ditutup tanpa solusi: tahap setelah titik penutupan dilewati, field-nya tidak ditampilkan.
+    shown_upto = Stage(closed.from_stage) if closed else stage
 
     groups = []
     for sd in cfg.stages:
-        if not sd.fields or sd.key.index > stage.index:
+        if not sd.fields or sd.key.index > shown_upto.index:
             continue
         fields = []
         for f in sd.fields:
@@ -98,9 +102,11 @@ def case_detail(s: Session, case: Case, settings: Settings) -> S.CaseDetail:
 
     return S.CaseDetail(
         **case_summary(case, labels, last).model_dump(),
-        stages=[S.StageView(**st, visits=visits.get(st["key"], 0)) for st in sm.stage_overview(case, cfg)],
+        stages=[S.StageView(**st, visits=visits.get(st["key"], 0))
+                for st in sm.stage_overview(case, cfg, closed.from_stage if closed else None)],
         gate=S.GateView(ok=gate.ok, unmet=gate.unmet),
         reverts=[r.value for r in sm.allowed_reverts(case, cfg)] if is_open else [],
+        close_reason=closed.reason if closed else None,
         suggest_advance=bool(msgs and msgs[-1].role == Actor.AI and (msgs[-1].ai_payload or {}).get("suggest_advance")),
         retry_message_id=msgs[-1].id if msgs and msgs[-1].role == Actor.IT and stage in orchestrator.SCHEMAS else None,
         field_groups=groups, hypotheses=hyps, messages=messages,
@@ -110,7 +116,8 @@ def case_detail(s: Session, case: Case, settings: Settings) -> S.CaseDetail:
         capabilities=S.Capabilities(
             editable=is_open, can_edit_hyps=is_open and stage == Stage.HIPOTESIS, is_uji=is_open and stage == Stage.UJI,
             ai_enabled=is_open and stage in orchestrator.SCHEMAS,
-            can_generate_doc=stage == Stage.DOKUMENTASI and (doc is None or doc.status == DocStatus.DRAFT)),
+            can_generate_doc=stage == Stage.DOKUMENTASI and (doc is None or doc.status == DocStatus.DRAFT),
+            can_close=sm.can_close(case), can_reopen=sm.can_reopen(case)),
         max_upload_mb=settings.max_upload_mb,
         allowed_extensions=sorted(ALLOWED),
     )

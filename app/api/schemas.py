@@ -9,7 +9,7 @@ from pydantic import BaseModel
 class StageView(BaseModel):
     key: str
     label: str
-    state: str  # done | active | pending
+    state: str  # done | active | pending | skipped
     visits: int  # berapa kali tahap ini dimasuki (>1 = pernah kembali)
 
 
@@ -101,6 +101,8 @@ class Capabilities(BaseModel):
     is_uji: bool  # tahap UJI (catat hasil, ubah status)
     ai_enabled: bool  # tahap ini punya asisten AI
     can_generate_doc: bool
+    can_close: bool  # tutup tanpa solusi (DATA–VERIFIKASI)
+    can_reopen: bool  # kasus ditutup tanpa solusi
 
 
 class CaseSummary(BaseModel):
@@ -120,12 +122,14 @@ class CaseSummary(BaseModel):
     hostname: str | None
     department: str | None
     priority: str  # low | medium | high | critical
+    resolution: str | None  # solved | duplicate | self_resolved | invalid | cancelled (kasus tertutup)
 
 
 class CaseDetail(CaseSummary):
     stages: list[StageView]
     gate: GateView
     reverts: list[str]
+    close_reason: str | None  # keterangan "tutup tanpa solusi" terakhir
     suggest_advance: bool
     retry_message_id: int | None
     field_groups: list[FieldGroupView]
@@ -157,8 +161,28 @@ class CaseInfo(BaseModel):
     priority: str = "medium"
 
 
+class SimilarCase(BaseModel):
+    """Kasus tertutup yang mirip. Tanpa skor angka di UI; urutan = paling mirip dulu."""
+    id: int
+    code: str
+    title: str
+    resolution: str
+    closed_at: datetime | None
+    matched: list[str]  # kata/kode yang sama dengan kasus ini
+    root_cause: str | None
+    solution: str | None
+    note: str | None  # keterangan penutupan (duplikat / hilang sendiri)
+    doc_id: int | None  # artikel KB disetujui
+
+
+class Option(BaseModel):
+    value: str
+    label: str
+
+
 class Options(BaseModel):
     departments: list[str]
+    resolutions: list[Option]  # alasan "tutup tanpa solusi" (tanpa `solved`)
 
 
 class CaseList(BaseModel):

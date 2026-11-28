@@ -7,7 +7,7 @@ from statistics import median
 from sqlmodel import Session, func, select
 
 from app.domain.stages import Stage
-from app.models import (AICallLog, Attachment, Case, CaseStatus, DocStatus, Hypothesis, HypothesisStatus,
+from app.models import (AICallLog, Attachment, Case, CaseResolution, CaseStatus, DocStatus, Hypothesis, HypothesisStatus,
                         HypothesisTest, KBDocument, Message, StageTransition, TestOutcome, TimelineEvent, utcnow)
 
 WORK_STAGES = [s for s in Stage if s != Stage.SELESAI]
@@ -38,6 +38,7 @@ class CaseMetrics:
     title: str
     stage: str
     status: str
+    resolution: str | None  # solved | duplicate | ... (kasus tertutup)
     created_at: str
     closed_at: str | None
     duration_s: float | None  # sampai selesai; kasus terbuka: umur sampai sekarang
@@ -93,6 +94,7 @@ def case_metrics(s: Session, case: Case, now: datetime | None = None) -> CaseMet
 
     return CaseMetrics(
         case_id=case.id, title=case.title, stage=case.stage, status=case.status.value,
+        resolution=case.resolution.value if case.resolution else None,
         created_at=created.isoformat(), closed_at=closed.isoformat() if closed else None,
         duration_s=(end - created).total_seconds(),
         time_to_proven_s=(aware(proven_ev.ts) - created).total_seconds() if proven_ev else None,
@@ -122,7 +124,9 @@ def summary(s: Session, days: int | None = None, now: datetime | None = None) ->
     cases = s.exec(q).all()
     per = [case_metrics(s, c, now) for c in cases]
     closed = [m for m in per if m.status == CaseStatus.CLOSED.value]
-    resolved = [m for m in closed if m.proven_priority is not None]  # selesai dengan akar masalah terbukti
+    # Durasi & jumlah hipotesis hanya bermakna untuk kasus yang benar-benar diselesaikan (bukan duplikat/batal).
+    solved = [m for m in closed if m.resolution == CaseResolution.SOLVED.value]
+    resolved = [m for m in solved if m.proven_priority is not None]  # selesai dengan akar masalah terbukti
 
     ids = [c.id for c in cases]
     docs = s.exec(select(KBDocument).where(KBDocument.case_id.in_(ids))).all() if ids else []
@@ -138,11 +142,12 @@ def summary(s: Session, days: int | None = None, now: datetime | None = None) ->
         "open": len(per) - len(closed),
         "closed": len(closed),
         "open_by_stage": {st.value: sum(m.stage == st.value and m.status != "closed" for m in per) for st in WORK_STAGES},
-        "median_resolution_s": _med([m.duration_s for m in closed]),
+        "closed_by_resolution": {r.value: sum(m.resolution == r.value for m in closed) for r in CaseResolution},
+        "median_resolution_s": _med([m.duration_s for m in solved]),
         "median_time_to_proven_s": _med([m.time_to_proven_s for m in per if m.time_to_proven_s is not None]),
-        "median_stage_s": {st.value: _med([m.stage_seconds[st.value] for m in closed if st.value in m.stage_seconds])
+        "median_stage_s": {st.value: _med([m.stage_seconds[st.value] for m in solved if st.value in m.stage_seconds])
                            for st in WORK_STAGES},
-        "avg_hypotheses": (sum(m.hypotheses for m in closed) / len(closed)) if closed else None,
+        "avg_hypotheses": (sum(m.hypotheses for m in solved) / len(solved)) if solved else None,
         "first_hypothesis_proven": sum(m.proven_priority == 1 for m in resolved),
         "resolved_with_root_cause": len(resolved),
         "cases_with_backtrack": sum(m.backtracks > 0 for m in per),

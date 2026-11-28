@@ -5,7 +5,7 @@ import { DocStatusBadge } from "@/components/app/badges"
 import { Button } from "@/components/ui/button"
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover"
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
-import { STAGE_LABEL } from "@/lib/format"
+import { RESOLUTION_LABEL, STAGE_LABEL } from "@/lib/format"
 import type { CaseDetail } from "@/lib/types"
 
 export function GateBar({ c, onAdvance, onGenerateDoc, busy }: {
@@ -73,7 +73,11 @@ function DocBar({ c, onGenerateDoc, busy }: { c: CaseDetail; onGenerateDoc: () =
             Masalah terverifikasi. Buat draf artikel KB: bagian faktual diambil dari papan, sisanya dirapikan AI.
           </span>
         ) : (
-          <span className="text-muted-foreground">Kasus selesai.</span>
+          <span className="text-muted-foreground">
+            {c.resolution && c.resolution !== "solved"
+              ? `Ditutup tanpa solusi: ${RESOLUTION_LABEL[c.resolution]}. Buka kembali lewat menu ⋯ bila perlu.`
+              : "Kasus selesai."}
+          </span>
         )}
       </div>
       {c.capabilities.can_generate_doc && (

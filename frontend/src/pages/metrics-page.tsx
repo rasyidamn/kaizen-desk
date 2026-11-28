@@ -3,7 +3,7 @@ import { BarChart3, Download } from "lucide-react"
 import type { ReactNode } from "react"
 import { Link, useNavigate, useSearchParams } from "react-router"
 
-import { StageBadge } from "@/components/app/badges"
+import { CaseStatusBadge, StageBadge } from "@/components/app/badges"
 import { BarList } from "@/components/app/bar-list"
 import { PageBody, PageHeader } from "@/components/app/page-header"
 import { EmptyState, ErrorState } from "@/components/app/states"
@@ -13,7 +13,7 @@ import { Skeleton } from "@/components/ui/skeleton"
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { api } from "@/lib/api"
-import { caseCode, DOC_STATUS_LABEL, fmtDuration, STAGES, STAGE_LABEL } from "@/lib/format"
+import { caseCode, DOC_STATUS_LABEL, fmtDuration, RESOLUTION_SHORT, RESOLUTIONS_UNRESOLVED, STAGES, STAGE_LABEL } from "@/lib/format"
 import type { MetricsSummary } from "@/lib/types"
 
 const PERIODS = [["7", "7 hari"], ["30", "30 hari"], ["90", "90 hari"], ["", "Semua"]] as const
@@ -64,12 +64,15 @@ function Body({ m }: { m: MetricsSummary }) {
   const navigate = useNavigate()
   const flow = STAGES.filter((s) => s !== "SELESAI")
   const docsTotal = Object.values(m.docs).reduce((a, b) => a + b, 0)
+  const unresolved = RESOLUTIONS_UNRESOLVED.reduce((a, r) => a + (m.closed_by_resolution[r] ?? 0), 0)
+  const solved = m.closed_by_resolution.solved ?? 0
 
   return (
     <div className="grid gap-4">
       <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
-        <Kpi label="Kasus" value={m.total} sub={`${m.open} berjalan · ${m.closed} selesai`} />
-        <Kpi label="Median waktu selesai" value={fmtDuration(m.median_resolution_s)} sub={`sampai terbukti: ${fmtDuration(m.median_time_to_proven_s)}`} />
+        <Kpi label="Kasus" value={m.total} sub={`${m.open} berjalan · ${solved} terselesaikan · ${unresolved} tanpa solusi`} />
+        <Kpi label="Median waktu selesai" value={fmtDuration(m.median_resolution_s)}
+          sub={`hanya kasus terselesaikan · sampai terbukti: ${fmtDuration(m.median_time_to_proven_s)}`} />
         <Kpi label="Hipotesis #1 terbukti" value={pct(m.first_hypothesis_proven, m.resolved_with_root_cause)}
           sub={`${m.first_hypothesis_proven} dari ${m.resolved_with_root_cause} kasus berakar masalah · rata-rata ${m.avg_hypotheses ?? "–"} hipotesis`} />
         <Kpi label="Dokumen disetujui" value={m.doc_approval_pct === null ? "–" : `${m.doc_approval_pct}%`}
@@ -97,7 +100,9 @@ function Body({ m }: { m: MetricsSummary }) {
         </Card>
       </div>
 
-      <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+      <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-5">
+        <Kpi label="Ditutup tanpa solusi" value={unresolved}
+          sub={RESOLUTIONS_UNRESOLVED.filter((r) => m.closed_by_resolution[r]).map((r) => `${m.closed_by_resolution[r]} ${RESOLUTION_SHORT[r].toLowerCase()}`).join(" · ") || "tidak ada"} />
         <Kpi label="Kasus dengan mundur tahap" value={pct(m.cases_with_backtrack, m.total)} sub={`${m.backtracks} kali mundur`} />
         <Kpi label="Panggilan AI" value={m.ai_attempts} sub={`${m.ai_invalid_attempts} output tidak valid (di-retry)`} />
         <Kpi label="AI gagal final" value={m.ai_failures} sub="state kasus tidak berubah" />
@@ -129,7 +134,10 @@ function Body({ m }: { m: MetricsSummary }) {
                 <TableCell className="max-w-72 pl-4">
                   <Link to={`/cases/${c.case_id}`} className="block truncate font-medium hover:underline"><span className="font-mono text-xs font-normal text-muted-foreground">{caseCode(c.case_id)}</span> {c.title}</Link>
                 </TableCell>
-                <TableCell><StageBadge stage={c.stage} /></TableCell>
+                <TableCell>
+                  {c.resolution && c.resolution !== "solved"
+                    ? <CaseStatusBadge status="closed" resolution={c.resolution} /> : <StageBadge stage={c.stage} />}
+                </TableCell>
                 <TableCell className="text-right tabular">{fmtDuration(c.duration_s)}</TableCell>
                 <TableCell className="text-right tabular">{fmtDuration(c.time_to_proven_s)}</TableCell>
                 <TableCell className="text-right tabular">{c.hypotheses}{c.hypotheses_rejected ? <span className="text-muted-foreground"> ({c.hypotheses_rejected} ditolak)</span> : null}</TableCell>

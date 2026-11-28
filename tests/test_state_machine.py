@@ -289,3 +289,55 @@ def test_stage_overview(session, case, cfg):
     sm.advance(session, case, Actor.IT, cfg)
     ov = sm.stage_overview(case, cfg)
     assert [o["state"] for o in ov[:3]] == ["done", "active", "pending"]
+
+
+# ---------- tutup tanpa solusi / buka kembali ----------
+
+def test_close_unresolved_and_reopen_to_original_stage(session, case, cfg):
+    from app.models import CaseResolution
+
+    to_uji(session, case, cfg)
+    with pytest.raises(DomainError, match="wajib"):
+        sm.close_unresolved(session, case, "duplicate", "  ", Actor.IT)
+    with pytest.raises(ForbiddenActor):
+        sm.close_unresolved(session, case, "duplicate", "dup", Actor.AI)
+    with pytest.raises(DomainError, match="alur tahap"):
+        sm.close_unresolved(session, case, "solved", "x", Actor.IT)
+    with pytest.raises(DomainError, match="tidak valid"):
+        sm.close_unresolved(session, case, "ngawur", "x", Actor.IT)
+
+    sm.close_unresolved(session, case, CaseResolution.DUPLICATE, "Duplikat dari KS-0001", Actor.IT)
+    assert (case.stage, case.status, case.resolution) == ("SELESAI", CaseStatus.CLOSED, CaseResolution.DUPLICATE)
+    assert case.closed_at is not None
+    states = {st["key"]: st["state"] for st in sm.stage_overview(case, cfg, "UJI")}
+    assert states["UJI"] == "done" and states["SOLUSI"] == states["DOKUMENTASI"] == "skipped"
+    assert states["SELESAI"] == "done"
+    assert sm.last_close(session, case).reason == "Duplikat dari KS-0001"
+
+    with pytest.raises(DomainError):
+        sm.close_unresolved(session, case, "duplicate", "lagi", Actor.IT)  # sudah tertutup
+    with pytest.raises(DomainError, match="wajib"):
+        sm.reopen(session, case, "", Actor.IT)
+    assert sm.reopen(session, case, "Ternyata beda masalah", Actor.IT) == Stage.UJI
+    assert (case.status, case.resolution, case.closed_at) == (CaseStatus.OPEN, None, None)
+    assert sm.last_close(session, case) is None
+    dirs = [t.direction for t in session.exec(select(StageTransition).where(StageTransition.case_id == case.id))]
+    assert dirs[-2:] == ["close", "reopen"]
+
+
+def test_cannot_close_in_dokumentasi_and_solved_cannot_reopen(session, case, cfg):
+    from app.models import CaseResolution
+
+    case.stage = Stage.DOKUMENTASI.value
+    session.add(case)
+    session.commit()
+    assert not sm.can_close(case)
+    with pytest.raises(DomainError, match="Dokumentasi"):
+        sm.close_unresolved(session, case, "cancelled", "batal", Actor.IT)
+    session.add(KBDocument(case_id=case.id, status=DocStatus.APPROVED))
+    session.commit()
+    sm.advance(session, case, Actor.IT, cfg)
+    assert case.resolution == CaseResolution.SOLVED
+    assert not sm.can_reopen(case)
+    with pytest.raises(DomainError, match="tanpa solusi"):
+        sm.reopen(session, case, "coba", Actor.IT)

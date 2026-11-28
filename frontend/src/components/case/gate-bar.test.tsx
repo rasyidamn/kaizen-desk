@@ -10,7 +10,7 @@ const base = {
   stage: "DATA", stages: [
     { key: "DATA", label: "Data", state: "active", visits: 1 }, { key: "HIPOTESIS", label: "Hipotesis", state: "pending", visits: 0 },
   ],
-  capabilities: { editable: true, can_edit_hyps: false, is_uji: false, ai_enabled: true, can_generate_doc: false },
+  capabilities: { editable: true, can_edit_hyps: false, is_uji: false, ai_enabled: true, can_generate_doc: false, can_close: true, can_reopen: false },
   suggest_advance: false, doc: null,
 } as unknown as CaseDetail
 

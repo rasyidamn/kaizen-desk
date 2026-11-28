@@ -1,8 +1,7 @@
 import { formatDistanceToNowStrict } from "date-fns"
 import { id as localeId } from "date-fns/locale"
 
-import type {
-  CasePriority, CaseStatus, DocStatus, FieldStatus, HypStatus, Outcome, StageKey } from "@/lib/types"
+import type { CasePriority, CaseResolution, CaseStatus, DocStatus, FieldStatus, HypStatus, Outcome, StageKey } from "@/lib/types"
 
 const TZ = "Asia/Jakarta"
 
@@ -80,6 +79,15 @@ export const PRIORITY_TONE: Record<CasePriority, string> = {
   critical: "bg-red-500/10 text-red-700 dark:text-red-300 ring-red-500/25",
 }
 
+export const RESOLUTIONS_UNRESOLVED: CaseResolution[] = ["duplicate", "self_resolved", "invalid", "cancelled"]
+export const RESOLUTION_LABEL: Record<CaseResolution, string> = {
+  solved: "Terselesaikan", duplicate: "Duplikat", self_resolved: "Hilang sendiri", invalid: "Bukan masalah / salah lapor",
+  cancelled: "Dibatalkan pelapor",
+}
+/** Label pendek untuk badge status. */
+export const RESOLUTION_SHORT: Record<CaseResolution, string> = {
+  solved: "Selesai", duplicate: "Duplikat", self_resolved: "Hilang sendiri", invalid: "Salah lapor", cancelled: "Dibatalkan",
+}
 export const CASE_STATUS_LABEL: Record<CaseStatus, string> = { open: "Berjalan", closed: "Selesai" }
 export const FIELD_STATUS_LABEL: Record<FieldStatus, string> = {
   empty: "kosong", filled: "terisi", unknown: "tidak diketahui", not_relevant: "tidak relevan",

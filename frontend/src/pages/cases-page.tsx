@@ -151,10 +151,11 @@ export function CasesPage() {
                     <TableCell>
                       <div className="flex flex-col items-start gap-1.5">
                         <StageBadge stage={c.stage} />
-                        <StageProgress index={c.stage_index} closed={c.status === "closed"} />
+                        <StageProgress index={c.stage_index} closed={c.status === "closed"}
+                          unresolved={!!c.resolution && c.resolution !== "solved"} />
                       </div>
                     </TableCell>
-                    <TableCell><CaseStatusBadge status={c.status} /></TableCell>
+                    <TableCell><CaseStatusBadge status={c.status} resolution={c.resolution} /></TableCell>
                     <TableCell className="pr-4 text-right text-sm text-muted-foreground">
                       <Tooltip>
                         <TooltipTrigger asChild><span>{fmtRelative(c.last_activity)}</span></TooltipTrigger>

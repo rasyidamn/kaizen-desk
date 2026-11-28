@@ -30,6 +30,24 @@ class CasePriority(StrEnum):
     CRITICAL = "critical"
 
 
+class CaseResolution(StrEnum):
+    """Cara kasus ditutup. `solved` = lewat alur lengkap; lainnya = ditutup tanpa solusi (bisa dibuka kembali)."""
+    SOLVED = "solved"
+    DUPLICATE = "duplicate"
+    SELF_RESOLVED = "self_resolved"
+    INVALID = "invalid"
+    CANCELLED = "cancelled"
+
+
+RESOLUTION_LABEL = {
+    CaseResolution.SOLVED: "Terselesaikan",
+    CaseResolution.DUPLICATE: "Duplikat",
+    CaseResolution.SELF_RESOLVED: "Hilang sendiri",
+    CaseResolution.INVALID: "Bukan masalah / salah lapor",
+    CaseResolution.CANCELLED: "Dibatalkan pelapor",
+}
+
+
 class FieldStatus(StrEnum):
     EMPTY = "empty"
     FILLED = "filled"
@@ -75,6 +93,7 @@ class Case(SQLModel, table=True):
     hostname: str | None = None
     department: str | None = None  # salah satu nilai config/departments.yaml
     priority: CasePriority = CasePriority.MEDIUM
+    resolution: CaseResolution | None = None  # terisi saat kasus ditutup
 
 
 class CaseField(SQLModel, table=True):
@@ -164,7 +183,7 @@ class StageTransition(SQLModel, table=True):
     case_id: int = Field(foreign_key="cases.id", index=True)
     from_stage: str
     to_stage: str
-    direction: str  # forward | back
+    direction: str  # forward | back | close (tutup tanpa solusi) | reopen
     reason: str | None = None
     at: datetime = Field(default_factory=utcnow)
     actor_user_id: int | None = None

@@ -77,6 +77,23 @@ Semuanya opsional. Daftar departemen ada di `config/departments.yaml`. Field ini
 **tidak masuk artikel KB**, karena berisi data pribadi. Setiap perubahan dicatat di timeline. Di daftar kasus,
 prioritas bisa di-sort, departemen bisa difilter, dan pencarian mencakup pelapor serta PC.
 
+## Tutup tanpa solusi & buka kembali
+Lewat menu ⋯ → **Tutup tanpa solusi…** (tahap Data s/d Verifikasi), pilih salah satu alasan dan isi keterangan:
+- Duplikat;
+- Hilang sendiri;
+- Bukan masalah / salah lapor;
+- Dibatalkan pelapor.
+
+Kasus masuk ke Selesai tanpa artikel KB. Statusnya tampil sebagai alasan tersebut (mis. "Duplikat"), dan tahap yang
+dilewati tampil redup. **Buka kembali…** mengembalikan kasus ke tahap terakhir sebelum ditutup; alasan wajib.
+Di Ringkasan, median waktu selesai dan rata-rata hipotesis hanya dihitung dari kasus yang benar-benar terselesaikan.
+
+## Kasus serupa
+Di tahap Data dan Hipotesis, tab Fakta menampilkan maksimal 3 kasus tertutup yang mirip. Kemiripan dihitung dari
+judul, gejala, pesan error, dan lingkungan, dengan kode error (mis. `0x80070005`) diberi bobot lebih. Kartu kasus
+serupa menampilkan akar masalah, solusi, dan link artikel KB bila ada. Pencarian ini tanpa AI, dan hasilnya tidak
+dikirim ke AI.
+
 ## Mengganti model AI
 Semua lewat `.env`; logika aplikasi tidak berubah. Model **harus mendukung input gambar (vision)**.
 

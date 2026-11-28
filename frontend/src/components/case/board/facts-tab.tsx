@@ -2,6 +2,7 @@ import { ChevronDown, CircleHelp, Loader2, Lock, Pencil } from "lucide-react"
 import { useState } from "react"
 
 import { AiBadge } from "@/components/app/badges"
+import { SimilarCases } from "@/components/case/board/similar-cases"
 import { Button } from "@/components/ui/button"
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible"
 import { Input } from "@/components/ui/input"
@@ -17,8 +18,10 @@ type Act = (key: string, fn: () => Promise<CaseResponse>, o?: { success?: string
 
 export function FactsTab({ c, act, busy }: { c: CaseDetail; act: Act; busy: string | null }) {
   const groups = [...c.field_groups].reverse() // tahap sekarang di atas
+  const showSimilar = c.status === "open" && (c.stage === "DATA" || c.stage === "HIPOTESIS")
   return (
     <div className="grid gap-4">
+      {showSimilar && <SimilarCases c={c} />}
       {groups.map((g, i) => (
         <FieldGroupCard key={g.stage} g={g} c={c} act={act} busy={busy} defaultOpen={i === 0 || g.required_done < g.required_total} />
       ))}

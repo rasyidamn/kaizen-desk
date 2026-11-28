@@ -83,3 +83,23 @@ def test_failed_ddl_is_rolled_back(tmp_path):
         cols = [r[1] for r in conn.exec_driver_sql("pragma table_info(cases)")]
     engine.dispose()
     assert "tmp_kolom" not in cols
+
+
+def test_0003_closed_cases_get_solved_resolution(tmp_path):
+    from alembic import command
+
+    from app.models import CaseResolution
+
+    engine = make_engine(f"sqlite:///{tmp_path / 'v2.db'}")
+    cfg = alembic_config()
+    with engine.begin() as conn:
+        cfg.attributes["connection"] = conn
+        command.upgrade(cfg, "0002")
+        conn.execute(text("insert into cases (title, stage, status, created_at, priority) values "
+                          "('Lama selesai', 'SELESAI', 'CLOSED', '2026-11-01 00:00:00', 'MEDIUM'), "
+                          "('Lama jalan', 'DATA', 'OPEN', '2026-11-01 00:00:00', 'MEDIUM')"))
+    init_db(engine)
+    with Session(engine) as s:
+        got = {c.title: c.resolution for c in s.exec(select(Case)).all()}
+    engine.dispose()
+    assert got == {"Lama selesai": CaseResolution.SOLVED, "Lama jalan": None}

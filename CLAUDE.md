@@ -5,7 +5,8 @@ tahap DATA → HIPOTESIS → UJI → SOLUSI → VERIFIKASI → DOKUMENTASI → S
 Rencana lengkap & status fase: lihat README (bagian Fase).
 
 ## Aturan inti (jangan dilanggar)
-- Tahap dikontrol kode: `app/domain/state_machine.py`. Pindah tahap hanya `advance()`/`revert()` dengan `Actor.IT`.
+- Tahap dikontrol kode: `app/domain/state_machine.py`. Pindah tahap hanya `advance()`/`revert()`/`close_unresolved()`/
+  `reopen()` dengan `Actor.IT`.
   AI hanya boleh `suggest_advance`.
 - Field & guard per tahap di `config/stages.yaml`. Guard baru → daftarkan di `GUARDS`.
   `ENTRY_INVARIANTS` (SOLUSI butuh hipotesis terbukti) tidak bisa dimatikan lewat config.
@@ -98,6 +99,11 @@ Tanpa tutorial. Bahasa UI/prompt/KB: Indonesia.
   `board.update_case_info` (hanya IT). Data pribadi: JANGAN dimasukkan ke prompt AI (`board_snapshot`) atau KB.
 - Migrasi: `app.db.migration_transaction` membuat DDL ikut transaksi. Request biasa tetap memakai perilaku bawaan
   driver (jangan pasang BEGIN global: request AI yang lama akan menahan snapshot baca).
+- Tutup tanpa solusi (`Case.resolution`: duplicate/self_resolved/invalid/cancelled) hanya di DATA–VERIFIKASI, keterangan
+  wajib, tanpa artikel KB; alasan di `StageTransition(direction="close")`. Bisa dibuka kembali (alasan wajib) ke tahap asal.
+  Alur normal ke SELESAI mengisi `resolution=solved`. Metrik durasi/hipotesis hanya dari kasus `solved`.
+- Kasus serupa: `app/similar.py` (TF-IDF, tanpa AI) atas kasus tertutup solved/duplicate/self_resolved; hanya teks
+  teknis (judul, gejala, error, lingkungan, akar masalah, solusi, artikel KB), tanpa metadata pribadi; tidak dikirim ke AI.
 - Review dokumen: draf → "Kirim untuk review" → reviewer (isi nama, wajib) memilih Setujui (ekspor kb/, kasus selesai) /
   Minta revisi (alasan, kembali draf) / Tolak (alasan, kasus selesai tanpa artikel).
   % disetujui = disetujui / (disetujui + ditolak).

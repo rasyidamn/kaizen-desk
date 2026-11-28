@@ -14,7 +14,7 @@ from app import attachments as att_mod
 from app.ai import orchestrator
 from app.ai.providers.base import ProviderError
 from app.api import schemas as S
-from app.api.views import case_detail, case_summary, doc_view, last_activity_map, _stage_labels
+from app.api.views import case_code, case_detail, case_summary, doc_view, last_activity_map, _stage_labels
 from app.backup import export_case
 from app.domain import board, state_machine as sm
 from app.domain.errors import DomainError, ForbiddenActor, GateBlocked
@@ -22,7 +22,8 @@ from app.domain.options import get_departments
 from app.domain.stages import Stage, get_config
 from app.kb import workflow
 from app.metrics import summary
-from app.models import Actor, Case, CaseStatus, DocStatus, FieldStatus, HypothesisStatus, KBDocument, Message, TestOutcome
+from app.similar import similar_cases
+from app.models import RESOLUTION_LABEL, Actor, Case, CaseResolution, CaseStatus, DocStatus, FieldStatus, HypothesisStatus, KBDocument, Message, TestOutcome
 from app.settings import Settings
 from app.api.deps import get_session, get_settings_dep, load_case
 
@@ -119,7 +120,17 @@ def update_case(case_id: int, body: S.CaseInfo, s: SessionDep, settings: Setting
 
 @router.get("/options", response_model=S.Options)
 def options():
-    return S.Options(departments=get_departments())
+    return S.Options(departments=get_departments(), resolutions=[
+        S.Option(value=r.value, label=RESOLUTION_LABEL[r]) for r in CaseResolution if r != CaseResolution.SOLVED])
+
+
+@router.get("/cases/{case_id}/similar", response_model=list[S.SimilarCase])
+def similar(case_id: int, s: SessionDep):
+    """Kasus tertutup yang mirip (hanya untuk IT; tidak dikirim ke AI)."""
+    return [S.SimilarCase(id=h.case_id, code=case_code(h.case_id), title=h.title, resolution=h.resolution,
+                          closed_at=h.closed_at, matched=h.matched, root_cause=h.root_cause, solution=h.solution,
+                          note=h.note, doc_id=h.doc_id)
+            for h in similar_cases(s, load_case(s, case_id))]
 
 
 @router.get("/cases/{case_id}", response_model=S.CaseDetail)
@@ -324,6 +335,29 @@ def revert(case_id: int, body: RevertBody, s: SessionDep, settings: SettingsDep)
         raise DomainError("Tahap tujuan tidak valid")
     sm.revert(s, case, target, body.reason, Actor.IT)
     return _ok(s, case, settings, notice=f"Kembali ke tahap {target.value}.")
+
+
+class CloseBody(BaseModel):
+    resolution: str
+    reason: str = ""
+
+
+class ReasonBody(BaseModel):
+    reason: str = ""
+
+
+@router.post("/cases/{case_id}/close", response_model=S.CaseResponse)
+def close_case(case_id: int, body: CloseBody, s: SessionDep, settings: SettingsDep):
+    case = load_case(s, case_id)
+    sm.close_unresolved(s, case, body.resolution, body.reason, Actor.IT)
+    return _ok(s, case, settings, notice=f"Kasus ditutup: {RESOLUTION_LABEL[case.resolution]}.")
+
+
+@router.post("/cases/{case_id}/reopen", response_model=S.CaseResponse)
+def reopen_case(case_id: int, body: ReasonBody, s: SessionDep, settings: SettingsDep):
+    case = load_case(s, case_id)
+    target = sm.reopen(s, case, body.reason, Actor.IT)
+    return _ok(s, case, settings, notice=f"Kasus dibuka kembali di tahap {target.value}.")
 
 
 # ---------- dokumentasi ----------

@@ -79,6 +79,7 @@ def test_summary_counts_and_approval_pct(session, case, cfg, settings):
     assert sm["first_hypothesis_proven"] == 2 and sm["resolved_with_root_cause"] == 2
     assert sm["cases_with_backtrack"] == 2 and sm["avg_hypotheses"] == 2
     assert summary(session, days=7)["total"] == 3
+    assert sm["closed_by_resolution"]["solved"] == 2 and sm["closed_by_resolution"]["duplicate"] == 0
     old = session.get(Case, 3); old.created_at = old.created_at - timedelta(days=40); session.add(old); session.commit()
     assert summary(session, days=30)["total"] == 2
 
@@ -134,3 +135,22 @@ def test_timeline_has_ai_error_kind(session, case, cfg, settings):
     orchestrator.handle_message(session, case, "halo", None, FakeProvider(["x"] * 3), cfg, settings)
     ev = session.exec(select(TimelineEvent).where(TimelineEvent.kind == "ai_error")).one()
     assert ev.actor == Actor.SYSTEM and session.exec(select(AICallLog)).all()
+
+
+def test_unresolved_closures_excluded_from_resolution_time(session, case, cfg, settings):
+    from app.domain import state_machine as sm_
+
+    build_doc_case(session, case, cfg)
+    doc = workflow.generate_draft(session, case, FakeProvider(), Actor.IT, cfg, settings).doc
+    workflow.submit_for_review(session, doc, Actor.IT)
+    workflow.approve(session, doc, "Budi", Actor.IT, cfg, settings)
+    dup = board.create_case(session, "Kasus duplikat")
+    dup.created_at = dup.created_at - timedelta(days=10)
+    session.add(dup); session.commit()
+    sm_.close_unresolved(session, dup, "duplicate", "Duplikat dari KS-0001", Actor.IT)
+
+    m = summary(session)
+    assert m["closed"] == 2 and m["closed_by_resolution"]["duplicate"] == 1
+    # durasi 10 hari milik kasus duplikat tidak ikut median penyelesaian
+    assert m["median_resolution_s"] < 86400
+    assert m["avg_hypotheses"] == 2

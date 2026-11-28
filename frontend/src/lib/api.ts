@@ -1,6 +1,5 @@
 import type {
-  CaseInfo, Options,
-  CaseDetail, CaseList, CaseResponse, DocList, DocView, MetricsSummary, NavCounts,
+  CaseDetail, CaseInfo, CaseList, CaseResponse, DocList, DocView, MetricsSummary, NavCounts, Options, SimilarCase,
 } from "@/lib/types"
 
 /** Error dari server: `detail` siap ditampilkan; `unmet` = syarat tahap yang belum terpenuhi (HTTP 409). */
@@ -100,6 +99,10 @@ export const api = {
   },
 
   advance: (id: number) => request<CaseResponse>("POST", `/api/cases/${id}/advance`),
+  closeCase: (id: number, resolution: string, reason: string) =>
+    request<CaseResponse>("POST", `/api/cases/${id}/close`, { resolution, reason }),
+  reopenCase: (id: number, reason: string) => request<CaseResponse>("POST", `/api/cases/${id}/reopen`, { reason }),
+  similar: (id: number) => request<SimilarCase[]>("GET", `/api/cases/${id}/similar`),
   revert: (id: number, to_stage: string, reason: string) =>
     request<CaseResponse>("POST", `/api/cases/${id}/revert`, { to_stage, reason }),
 

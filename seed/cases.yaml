@@ -1,5 +1,5 @@
-# 3 kasus contoh KARANGAN (data dummy) untuk development/demo.
-# stage: tahap akhir setelah seed (DATA atau HIPOTESIS).
+# 5 kasus contoh KARANGAN (data dummy) untuk development/demo.
+# stage: tahap akhir setelah seed (DATA atau HIPOTESIS); closed: kasus riwayat yang sudah ditutup.
 # info: metadata kasus (nama & PC karangan).
 # messages[].attachments: path relatif terhadap folder seed/.
 
@@ -79,3 +79,32 @@
         Printer HP lantai 2 Keuangan sering berstatus Offline di beberapa PC, terutama pagi hari.
         Ping ke printer putus-putus (output terlampir).
       attachments: [screenshots/printer_offline.png, files/ping_printer.txt]
+
+# Kasus riwayat (sudah ditutup) agar fitur "Kasus serupa" punya bahan.
+# closed.resolution: solved = riwayat selesai (dicatat langsung, tanpa melalui gerbang; hanya untuk data contoh);
+# lainnya = ditutup tanpa solusi lewat state machine (close_unresolved).
+- title: Printer HRD offline setiap pagi
+  ticket_no: TKT-2026-0377
+  info: {reporter_name: Sari Utami, reporter_contact: ext 118, hostname: HRD-PC04, department: HRD, priority: medium}
+  fields:
+    symptom: "Printer jaringan HP LaserJet HRD berstatus Offline di semua PC setiap pagi; normal lagi setelah printer dimatikan-nyalakan."
+    error_message: "Printer status: Offline. Ping ke 192.168.20.45: Request timed out."
+    scope_affected: "Semua PC HRD yang memakai printer HP LaserJet M404 lantai 1."
+    scope_not_affected: "Printer Marketing di switch yang sama tetap online."
+    since_and_changes: "Sejak printer dipindah ke VLAN 20 dua minggu lalu."
+    environment: "HP LaserJet M404dn, print server PRINT01, DHCP di DC01."
+  closed:
+    resolution: solved
+    solution_steps: "Buat reservasi DHCP untuk MAC printer (192.168.20.45), ubah port TCP/IP di PRINT01 ke IP tersebut, nonaktifkan auto-off printer."
+    root_cause: "Printer memakai DHCP dan mendapat IP baru setelah sleep semalam; port printer di print server masih menunjuk IP lama."
+    evidence: "IS: IP printer pagi hari berbeda dari port di PRINT01. IS NOT: printer Marketing ber-IP statis tidak pernah offline."
+
+- title: AkunPro error access denied di KEU-PC05
+  ticket_no: TKT-2026-0415
+  info: {reporter_name: Budi Santoso, reporter_contact: ext 233, hostname: KEU-PC05, department: Keuangan, priority: medium}
+  fields:
+    symptom: "AkunPro tidak bisa dibuka user standar sejak Senin."
+    error_message: "Access to the path 'C:\\ProgramData\\AkunPro\\config.dat' is denied."
+  closed:
+    resolution: duplicate
+    reason: "Duplikat dari KS-0001: KEU-PC05 termasuk PC yang terdampak update AkunPro 5.2."

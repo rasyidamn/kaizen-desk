@@ -9,7 +9,8 @@ from app import attachments as att_mod
 from app.ai.schemas import DataOutput
 from app.domain import board, state_machine as sm
 from app.domain.stages import Stage, get_config
-from app.models import Actor, Case, FieldStatus, Message
+from app.models import (Actor, Case, CaseResolution, CaseStatus, FieldStatus, Hypothesis, HypothesisStatus, Message,
+                        StageTransition, utcnow)
 from app.settings import ROOT, Settings, get_settings
 
 SEED_DIR = ROOT / "seed"
@@ -44,5 +45,29 @@ def seed(s: Session, settings: Settings | None = None, seed_dir: Path = SEED_DIR
             sm.advance(s, case, Actor.IT, cfg)
             for h in spec.get("hypotheses", []):
                 board.add_hypothesis(s, case, h["statement"], h["rationale"], Actor.AI)
+        if closed := spec.get("closed"):
+            _close_history(s, case, closed)
         created.append(case)
     return created
+
+
+def _close_history(s: Session, case: Case, spec: dict) -> None:
+    """Kasus riwayat untuk data contoh. `solved` dicatat langsung (tanpa gerbang, karena riwayat lengkap uji/dokumen
+    tidak ikut di-seed); resolusi lain memakai state machine seperti di aplikasi."""
+    resolution = CaseResolution(spec["resolution"])
+    if resolution != CaseResolution.SOLVED:
+        sm.close_unresolved(s, case, resolution, spec["reason"], Actor.IT)
+        return
+    s.add(Hypothesis(case_id=case.id, priority=1, statement=spec["root_cause"], rationale="Riwayat (data contoh)",
+                     status=HypothesisStatus.PROVEN, evidence_note=spec.get("evidence"), source=Actor.IT))
+    s.add(StageTransition(case_id=case.id, from_stage=case.stage, to_stage=Stage.SELESAI.value, direction="forward",
+                          reason="Riwayat (data contoh)"))
+    case.stage, case.status, case.closed_at, case.resolution = (Stage.SELESAI.value, CaseStatus.CLOSED, utcnow(),
+                                                                CaseResolution.SOLVED)
+    s.add(case)
+    if steps := spec.get("solution_steps"):
+        row = board.get_fields(s, case)["solution_steps"]
+        row.value, row.status, row.source = steps, FieldStatus.FILLED, Actor.IT
+        s.add(row)
+    board.log_event(s, case, "stage", "Riwayat kasus selesai (data contoh)", Actor.SYSTEM)
+    s.commit()

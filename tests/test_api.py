@@ -175,7 +175,7 @@ def test_detail_shape(api):
     assert g["stage"] == "DATA" and g["required_total"] == 5 and g["required_done"] == 0
     assert not case["gate"]["ok"] and case["gate"]["unmet"]
     assert case["capabilities"] == {"editable": True, "can_edit_hyps": False, "is_uji": False,
-                                    "ai_enabled": True, "can_generate_doc": False}
+                                    "ai_enabled": True, "can_generate_doc": False, "can_close": True, "can_reopen": False}
     assert ".png" in case["allowed_extensions"] and case["max_upload_mb"] == 5
 
 
@@ -359,7 +359,8 @@ def test_metrics_export_and_seed(api, settings):
     with Session(engine) as s:
         seed(s, settings)
     m = c.get("/api/metrics?days=30").json()
-    assert m["total"] == 3 and len(m["per_case"]) == 3 and m["stage_labels"]["DATA"]
+    assert m["total"] == 5 and len(m["per_case"]) == 5 and m["stage_labels"]["DATA"]
+    assert m["closed_by_resolution"]["solved"] == 1 and m["closed_by_resolution"]["duplicate"] == 1
     assert c.get("/api/metrics?days=5").json()["days"] is None
     r = c.get("/api/cases/1/export")
     assert "attachment" in r.headers["content-disposition"] and r.json()["case"]["id"] == 1
@@ -422,14 +423,16 @@ def test_utf16_log_served_as_utf8(api):
 
 # ---------- seed & hipotesis dari AI ----------
 
-def test_seed_creates_three_cases(session, settings):
+def test_seed_creates_cases_and_history(session, settings):
     from app.domain import board
 
     created = seed(session, settings)
-    assert [c.stage for c in created] == ["HIPOTESIS", "DATA", "DATA"]
+    assert [c.stage for c in created] == ["HIPOTESIS", "DATA", "DATA", "SELESAI", "SELESAI"]
+    assert [c.resolution for c in created[3:]] == ["solved", "duplicate"]
+    assert board.get_fields(session, created[3])["solution_steps"].value.startswith("Buat reservasi DHCP")
     assert len(board.active_hypotheses(session, created[0])) == 3
     assert seed(session, settings) == []  # tidak dobel
-    assert len(session.exec(select(Case)).all()) == 3
+    assert len(session.exec(select(Case)).all()) == 5
 
 
 def test_ai_hypotheses_reorder_delete_add(api):
@@ -449,3 +452,35 @@ def test_ai_hypotheses_reorder_delete_add(api):
     r = c.post(f"/api/cases/{cid}/hypotheses", json={"statement": "Keempat", "rationale": "x"})
     gate = r.json()["case"]["gate"]  # batas 2–3 ditegakkan oleh syarat tahap, bukan saat menambah
     assert not gate["ok"] and any("3" in u for u in gate["unmet"])
+
+
+def test_close_and_reopen_case_api(api):
+    client = api[0]
+    cid = client.post("/api/cases", json={"title": "Monitor kedip"}).json()["case"]["id"]
+    caps = client.get(f"/api/cases/{cid}").json()["capabilities"]
+    assert caps["can_close"] and not caps["can_reopen"]
+    opts = client.get("/api/options").json()["resolutions"]
+    assert {o["value"] for o in opts} == {"duplicate", "self_resolved", "invalid", "cancelled"}
+
+    assert client.post(f"/api/cases/{cid}/close", json={"resolution": "duplicate", "reason": ""}).status_code == 400
+    r = client.post(f"/api/cases/{cid}/close", json={"resolution": "self_resolved", "reason": "Normal setelah restart"})
+    assert r.status_code == 200, r.text
+    c = r.json()["case"]
+    assert c["status"] == "closed" and c["resolution"] == "self_resolved" and c["close_reason"] == "Normal setelah restart"
+    assert c["capabilities"]["can_reopen"] and not c["capabilities"]["editable"]
+    assert "Hilang sendiri" in r.json()["notice"]
+    listed = client.get("/api/cases", params={"status": "closed"}).json()["items"]
+    assert [x["resolution"] for x in listed if x["id"] == cid] == ["self_resolved"]
+
+    assert client.post(f"/api/cases/{cid}/reopen", json={"reason": ""}).status_code == 400
+    r = client.post(f"/api/cases/{cid}/reopen", json={"reason": "Kedip lagi"})
+    c = r.json()["case"]
+    assert c["status"] == "open" and c["stage"] == "DATA" and c["resolution"] is None and c["close_reason"] is None
+
+
+def test_closed_unresolved_hides_skipped_stage_fields(api):
+    client = api[0]
+    cid = client.post("/api/cases", json={"title": "Mouse tidak terdeteksi"}).json()["case"]["id"]
+    c = client.post(f"/api/cases/{cid}/close", json={"resolution": "cancelled", "reason": "User ganti mouse"}).json()["case"]
+    assert [g["stage"] for g in c["field_groups"]] == ["DATA"]
+    assert {s["key"]: s["state"] for s in c["stages"]}["VERIFIKASI"] == "skipped"
